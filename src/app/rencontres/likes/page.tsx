@@ -2,6 +2,7 @@
 
 import { Crown, Heart, Lock } from "@phosphor-icons/react";
 import Link from "next/link";
+import { useEffect } from "react";
 import { AvatarArt, Btn, Certified, Empty, Header } from "@/components/ui";
 import { byId } from "@/lib/data";
 import { isPremium, useStore } from "@/lib/store";
@@ -10,19 +11,21 @@ import { cx } from "@/lib/utils";
 export default function LikesRecus() {
   const likedMe = useStore((s) => s.likedMe);
   const premium = useStore(isPremium);
+  const seeLikes = useStore((s) => s.seeLikes);
+  useEffect(() => { seeLikes(); }, [likedMe.length, seeLikes]);
   const members = likedMe.map((id) => byId(id)!).filter(Boolean);
   return (
     <div className="min-h-full">
-      <Header title="Ils ont liké votre profil" />
+      <Header title="Likes reçus" />
       {members.length === 0 ? (
-        <Empty icon={<Heart size={30} weight="duotone" />} title="Pas encore de like" text="Complétez votre profil et continuez à découvrir des membres : les likes arrivent vite." action={<Link href="/rencontres"><Btn size="md">Découvrir des profils</Btn></Link>} />
+        <Empty icon={<Heart size={30} weight="duotone" />} title="Pas encore de like" text="Complétez votre profil et continuez à découvrir des membres : les likes arrivent vite." action={<Btn href="/rencontres" size="md">Découvrir des profils</Btn>} />
       ) : (
         <div className="px-3 pb-8 pt-3">
           {!premium && (
             <div className="mb-3 rounded-[22px] bg-gold-50 p-4 ring-1 ring-gold-100">
               <div className="flex items-center gap-2 text-gold-700"><Crown size={22} weight="fill" /><h2 className="font-display text-[18px] font-semibold">{members.length} {members.length > 1 ? "membres s'intéressent" : "membre s'intéresse"} à vous</h2></div>
-              <p className="mt-1.5 text-[14.5px] leading-relaxed text-ink/80">Avec Premium, voyez qui ils sont et matchez tout de suite. Sans Premium, vous les croiserez au fil de la découverte.</p>
-              <Link href="/premium"><Btn full tone="gold" size="md" className="mt-3">Voir qui m'a liké</Btn></Link>
+              <p className="mt-1.5 text-[14.5px] leading-relaxed text-ink/80">Avec Premium, découvrez qui vous a liké et matchez tout de suite. Sans Premium, vous croiserez ces profils au fil de la découverte.</p>
+              <Btn href="/premium" full tone="gold" size="md" className="mt-3">Voir qui m'a liké</Btn>
             </div>
           )}
           <div className="grid grid-cols-2 gap-3">

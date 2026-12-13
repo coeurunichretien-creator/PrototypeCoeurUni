@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowLeft, CaretRight, Pause, Play, SealCheck, X } from "@phosphor-icons/react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ReactNode, useEffect, useRef, useState } from "react";
 import { Member, byId } from "@/lib/data";
@@ -34,7 +35,7 @@ const AV = [
   { bg: "#ddcef4", skin: "#8d5524", cloth: "#6a40b0", hair: "afro" },
   { bg: "#f4e6c0", skin: "#6b3f1d", cloth: "#8055c7", hair: "tresses" },
   { bg: "#cfe3f5", skin: "#7a4a25", cloth: "#3d2469", hair: "court" },
-  { bg: "#e6dcf7", skin: "#5a3418", cloth: "#bd9138", hair: "barbe" },
+  { bg: "#e6dcf7", skin: "#5a3418", cloth: "#2f6f62", hair: "barbe" },
   { bg: "#f6d9dc", skin: "#a66a3c", cloth: "#54318f", hair: "foulard" },
   { bg: "#dfe8dc", skin: "#6b3f1d", cloth: "#4a4458", hair: "ancien" },
   { bg: "#fbe9c9", skin: "#8d5524", cloth: "#a17dd9", hair: "coupe" },
@@ -110,13 +111,10 @@ export const Certified = ({ size = 16, className }: { size?: number; className?:
 
 /* ---------- Boutons, champs ---------- */
 
-type BtnProps = React.ButtonHTMLAttributes<HTMLButtonElement> & { tone?: "primary" | "soft" | "ghost" | "gold" | "danger" | "white" | "line"; size?: "lg" | "md" | "sm"; full?: boolean };
+type BtnProps = React.ButtonHTMLAttributes<HTMLButtonElement> & { /** Avec href, le bouton est un lien de navigation. */ href?: string; tone?: "primary" | "soft" | "ghost" | "gold" | "danger" | "white" | "line"; size?: "lg" | "md" | "sm"; full?: boolean };
 
-export function Btn({ tone = "primary", size = "lg", full, className, children, ...rest }: BtnProps) {
-  return (
-    <button
-      {...rest}
-      className={cx(
+export function Btn({ tone = "primary", size = "lg", full, className, children, href, ...rest }: BtnProps) {
+  const cls = cx(
         "inline-flex items-center justify-center gap-2 rounded-full font-semibold transition active:scale-[0.97] disabled:opacity-40 disabled:active:scale-100",
         size === "lg" && "h-[52px] px-6 text-[16px]",
         size === "md" && "h-11 px-5 text-[15px]",
@@ -130,19 +128,15 @@ export function Btn({ tone = "primary", size = "lg", full, className, children, 
         tone === "gold" && "bg-gold-400 text-brand-900 hover:bg-gold-500",
         tone === "danger" && "bg-danger-50 text-danger hover:bg-danger/15",
         className,
-      )}
-    >
-      {children}
-    </button>
   );
+  if (href) return <Link href={href} className={cls}>{children}</Link>;
+  return <button {...rest} className={cls}>{children}</button>;
 }
 
-export function IconBtn({ label, className, children, ...rest }: React.ButtonHTMLAttributes<HTMLButtonElement> & { label: string }) {
-  return (
-    <button {...rest} aria-label={label} className={cx("relative grid h-10 w-10 shrink-0 place-items-center rounded-full text-ink transition active:scale-90 hover:bg-brand-50", className)}>
-      {children}
-    </button>
-  );
+export function IconBtn({ label, className, children, href, ...rest }: React.ButtonHTMLAttributes<HTMLButtonElement> & { label: string; href?: string }) {
+  const cls = cx("relative grid h-10 w-10 shrink-0 place-items-center rounded-full text-ink transition active:scale-90 hover:bg-brand-50", className);
+  if (href) return <Link href={href} aria-label={label} className={cls}>{children}</Link>;
+  return <button {...rest} aria-label={label} className={cls}>{children}</button>;
 }
 
 export function Field({ label, hint, error, className, ...rest }: React.InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: string; error?: string }) {
@@ -238,11 +232,19 @@ export function Sheet({ open, onClose, title, children, tall }: { open: boolean;
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
   }, [open, onClose]);
+  const panel = useRef<HTMLDivElement>(null);
+  // À l'ouverture, le focus entre dans la feuille ; à la fermeture, il revient d'où il venait.
+  useEffect(() => {
+    if (!open) return;
+    const before = document.activeElement as HTMLElement | null;
+    if (!panel.current?.contains(document.activeElement)) panel.current?.focus();
+    return () => before?.focus?.();
+  }, [open]);
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex flex-col justify-end" role="dialog" aria-modal>
+    <div className="fixed inset-0 z-50 flex flex-col justify-end" role="dialog" aria-modal aria-label={typeof title === "string" ? title : undefined}>
       <button aria-label="Fermer" onClick={onClose} className="absolute inset-0 animate-fade bg-brand-900/45" />
-      <div className={cx("relative flex animate-rise flex-col rounded-t-[28px] bg-white shadow-float", tall ? "h-[88%]" : "max-h-[88%]")}>
+      <div ref={panel} tabIndex={-1} className={cx("relative flex animate-rise flex-col rounded-t-[28px] bg-white shadow-float outline-none", tall ? "h-[88%]" : "max-h-[88%]")}>
         <div className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-full bg-line" />
         <div className="flex shrink-0 items-center gap-2 px-5 pb-2 pt-3">
           <h2 className="flex-1 font-display text-[20px] font-semibold">{title}</h2>
@@ -265,17 +267,33 @@ export function Empty({ icon, title, text, action }: { icon: ReactNode; title: s
   );
 }
 
-export function Row({ icon, title, sub, right, onClick, danger }: { icon?: ReactNode; title: ReactNode; sub?: ReactNode; right?: ReactNode; onClick?: () => void; danger?: boolean }) {
-  const C = onClick ? "button" : "div";
-  return (
-    <C onClick={onClick} className={cx("flex w-full items-center gap-3.5 px-4 py-3.5 text-left", onClick && "transition active:bg-brand-50")}>
+export function Row({ icon, title, sub, right, onClick, href, danger }: { icon?: ReactNode; title: ReactNode; sub?: ReactNode; right?: ReactNode; onClick?: () => void; href?: string; danger?: boolean }) {
+  const tap = !!onClick || !!href;
+  const cls = cx("flex w-full items-center gap-3.5 px-4 py-3.5 text-left", tap && "transition active:bg-brand-50");
+  const body = (
+    <>
       {icon && <span className={cx("grid h-10 w-10 shrink-0 place-items-center rounded-full", danger ? "bg-danger-50 text-danger" : "bg-brand-50 text-brand-600")}>{icon}</span>}
       <span className="min-w-0 flex-1">
         <span className={cx("block text-[16px] font-medium", danger && "text-danger")}>{title}</span>
         {sub && <span className="mt-0.5 block text-[13.5px] leading-snug text-muted">{sub}</span>}
       </span>
-      {right ?? (onClick && <CaretRight size={18} className="shrink-0 text-faint" />)}
-    </C>
+      {right ?? (tap && <CaretRight size={18} className="shrink-0 text-faint" />)}
+    </>
+  );
+  if (href) return <Link href={href} className={cls}>{body}</Link>;
+  return onClick ? <button onClick={onClick} className={cls}>{body}</button> : <div className={cls}>{body}</div>;
+}
+
+/** Écran affiché quand un lien pointe vers un contenu qui n'existe pas ou plus. */
+export function Missing({ title, text }: { title: string; text: string }) {
+  const router = useRouter();
+  return (
+    <div className="flex min-h-full flex-col bg-white">
+      <Header />
+      <div className="grid flex-1 place-items-center">
+        <Empty icon={<X size={28} />} title={title} text={text} action={<Btn size="md" onClick={() => (window.history.length > 1 ? router.back() : router.push("/accueil"))}>Retour</Btn>} />
+      </div>
+    </div>
   );
 }
 
@@ -292,12 +310,12 @@ export function AudioPlayer({ sec, tone = "brand" }: { sec: number; tone?: "bran
   const [pos, setPos] = useState(0);
   useEffect(() => {
     if (!playing) return;
-    const t = setInterval(() => setPos((p) => {
-      if (p + 0.25 >= sec) { setPlaying(false); return 0; }
-      return p + 0.25;
-    }), 250);
+    const t = setInterval(() => setPos((p) => p + 0.25), 250);
     return () => clearInterval(t);
-  }, [playing, sec]);
+  }, [playing]);
+  useEffect(() => {
+    if (pos >= sec) { setPlaying(false); setPos(0); }
+  }, [pos, sec]);
   const done = pos / sec;
   return (
     <div className={cx("flex items-center gap-3 rounded-2xl p-3", tone === "brand" ? "bg-brand-50" : "bg-white/15")}>

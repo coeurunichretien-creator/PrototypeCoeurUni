@@ -2,7 +2,8 @@
 
 import { Bell, BookOpenText, CaretRight, HandsPraying, ImageSquare, Microphone, Plus, Trophy, UsersThree, YoutubeLogo } from "@phosphor-icons/react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense } from "react";
 import { PostCard, PrayerCard, VideoThumb } from "@/components/shared";
 import { Btn, IconBtn, Portrait, Segmented, Wordmark, useWho } from "@/components/ui";
 import { FICHES, FICHE_LABEL, FicheType, PRAYER_QUOTA, QUIZZES, VIDEOS, todayThought } from "@/lib/data";
@@ -26,19 +27,20 @@ function StoryBubble({ authorId, seen }: { authorId: string; seen: boolean }) {
 function Stories() {
   const stories = useStore((s) => s.stories);
   const blocked = useStore((s) => s.blocked);
+  const hidden = useStore((s) => s.hidden);
   const me = useStore((s) => s.me);
-  const live = liveStories(stories).filter((s) => !blocked.includes(s.authorId));
+  const live = liveStories(stories).filter((s) => !blocked.includes(s.authorId) && !hidden.includes(s.id));
   const authors = [...new Set(live.map((s) => s.authorId))].sort((a, b) => (a === "me" ? -1 : b === "me" ? 1 : 0));
   const mine = authors.includes("me");
   return (
     <div className="no-scrollbar flex gap-2 overflow-x-auto px-4 pb-1 pt-4">
-      {!mine && (
-        <Link href="/story/nouvelle" className="flex w-[70px] shrink-0 flex-col items-center gap-1.5 transition active:scale-95">
+      {(
+        <Link href="/story/nouvelle" aria-label="Ajouter une story" className="flex w-[70px] shrink-0 flex-col items-center gap-1.5 transition active:scale-95">
           <span className="relative p-[4.5px]">
             <Portrait who={me} size={58} />
             <span className="absolute bottom-0 right-0 grid h-6 w-6 place-items-center rounded-full bg-brand-500 text-white ring-[3px] ring-mist"><Plus size={13} weight="bold" /></span>
           </span>
-          <span className="text-[12.5px] font-medium">Ma story</span>
+          <span className="text-[12.5px] font-medium">{mine ? "Ajouter" : "Ma story"}</span>
         </Link>
       )}
       {authors.map((a) => <StoryBubble key={a} authorId={a} seen={live.filter((s) => s.authorId === a).every((s) => s.seen)} />)}
@@ -135,7 +137,7 @@ function Foi() {
       <section className="px-3">
         <div className="flex items-center justify-between px-1">
           <h2 className="font-display text-[19px] font-semibold">Vidéos</h2>
-          <Link href="/videos" className="text-[14.5px] font-semibold text-brand-600">Tout voir</Link>
+          <Link href="/videos" className="-my-2 py-2 text-[14.5px] font-semibold text-brand-600">Tout voir</Link>
         </div>
         <div className="mt-3 space-y-3">
           {VIDEOS.filter((v) => !v.sponsored).slice(0, 2).map((v) => (
@@ -171,7 +173,7 @@ function Prieres() {
             </div>
           ))}
         </div>
-        <Link href="/prieres/nouvelle"><Btn full size="md" className="mt-3">Déposer une intention</Btn></Link>
+        <Btn href="/prieres/nouvelle" full size="md" className="mt-3">Déposer une intention</Btn>
       </div>
       {prayers.map((p) => <PrayerCard key={p.id} prayer={p} />)}
     </div>
@@ -179,20 +181,24 @@ function Prieres() {
 }
 
 export default function Accueil() {
-  const [vue, setVue] = useState<Vue>("fil");
+  return <Suspense><AccueilVues /></Suspense>;
+}
+
+function AccueilVues() {
+  // L'onglet vit dans l'adresse : il survit au retour arrière et aux liens des notifications.
+  const router = useRouter();
+  const v = useSearchParams().get("vue");
+  const vue: Vue = v === "foi" || v === "prieres" ? v : "fil";
+  const setVue = (x: Vue) => router.replace(x === "fil" ? "/accueil" : `/accueil?vue=${x}`, { scroll: false });
   const unread = useStore((s) => s.notifs.filter((n) => !n.read).length);
   const requests = useStore((s) => Object.values(s.friends).filter((f) => f === "received").length);
-  useEffect(() => {
-    const v = new URLSearchParams(window.location.search).get("vue");
-    if (v === "foi" || v === "prieres") setVue(v);
-  }, []);
   return (
     <div>
       <header className="sticky top-0 z-20 bg-white/92 backdrop-blur-md">
         <div className="flex h-14 items-center px-4">
           <Wordmark className="flex-1" />
-          <Link href="/communaute"><IconBtn label="Communauté et amis"><UsersThree size={24} />{requests > 0 && <span className="absolute right-1 top-1 h-2.5 w-2.5 rounded-full bg-brand-500 ring-2 ring-white" />}</IconBtn></Link>
-          <Link href="/notifications"><IconBtn label={`Notifications, ${unread} non lues`}><Bell size={24} />{unread > 0 && <span className="absolute right-0.5 top-0.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-brand-500 px-1 text-[11px] font-bold text-white ring-2 ring-white">{unread}</span>}</IconBtn></Link>
+          <IconBtn href="/communaute" label="Communauté et amis"><UsersThree size={24} />{requests > 0 && <span className="absolute right-1 top-1 h-2.5 w-2.5 rounded-full bg-brand-500 ring-2 ring-white" />}</IconBtn>
+          <IconBtn href="/notifications" label={`Notifications, ${unread} non lues`}><Bell size={24} />{unread > 0 && <span className="absolute right-0.5 top-0.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-brand-500 px-1 text-[11px] font-bold text-white ring-2 ring-white">{unread}</span>}</IconBtn>
         </div>
         <div className="px-3 pb-2.5">
           <Segmented value={vue} onChange={setVue} items={[{ key: "fil", label: "Fil" }, { key: "foi", label: "Foi" }, { key: "prieres", label: "Prières" }]} />

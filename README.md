@@ -1,36 +1,37 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# CoeurUni, prototype V1
 
-## Getting Started
+Prototype interactif de l'application mobile CoeurUni (rencontres chrétiennes et communauté), construit avec Next.js. Il sert à valider les parcours et le design avant le développement : il n'y a pas de serveur, toutes les données sont fictives et enregistrées dans le navigateur.
 
-First, run the development server:
+## Lancer le prototype
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
+pnpm install
 pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Puis ouvrir http://localhost:3000. Sur ordinateur, l'application s'affiche dans un cadre de téléphone ; sur mobile, elle occupe tout l'écran.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Pour la démonstration
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- L'écran d'accueil propose deux comptes de démonstration déjà remplis (David ou Marie).
+- Pour une inscription par e-mail, le code de vérification est `123456`.
+- Sur un écran large (1280 px et plus), le panneau « Outils de démonstration » permet de recevoir un like, valider un filleul, activer Premium, vider les quotas ou tout réinitialiser.
+- Des likes, commentaires, soutiens de prière et demandes d'ami arrivent tout seuls pendant la navigation.
 
-## Learn More
+## Ce qui est simulé
 
-To learn more about Next.js, take a look at the following resources:
+- Paiements (Orange Money, Wave, MTN MoMo, carte) : aucun débit réel.
+- Vérification d'identité de la certification : validée automatiquement après quelques secondes.
+- Connexions Google et Apple, envoi d'e-mails, partage par WhatsApp ou SMS.
+- Réponses des autres membres dans la messagerie.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Périmètre
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+V1 du cahier des charges : compte, profil guidé, certification, rencontres, messagerie entre matchs, Premium, Boost Match, communauté, fil d'actualité, stories, intentions de prière, spiritualité, quiz, vidéos (liens YouTube), parrainage, notifications et paramètres. Les événements (billets par type, prix prévente et jour J) remplacent l'assistant IA.
 
-## Deploy on Vercel
+## Organisation du code
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- `src/lib/data.ts` : données fictives (membres, publications, événements, quiz, vidéos).
+- `src/lib/store.ts` : état de l'application et « serveur » simulé, enregistré dans le navigateur.
+- `src/components/` : composants partagés (boutons, feuilles, cartes, paiement).
+- `src/app/` : un dossier par écran.

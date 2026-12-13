@@ -20,7 +20,7 @@ export function DateBlock({ at, tone = "white" }: { at: number; tone?: "white" |
 export function seatsLabel(e: CEvent): { text: string; warn: boolean; full: boolean } {
   const left = e.seats - e.taken;
   if (left <= 0) return { text: "Complet", warn: true, full: true };
-  if (left <= 25) return { text: `Plus que ${left} places`, warn: true, full: false };
+  if (left <= 25) return { text: left === 1 ? "Plus qu'une place" : `Plus que ${left} places`, warn: true, full: false };
   return { text: `${left} places disponibles`, warn: false, full: false };
 }
 
@@ -34,7 +34,7 @@ export function FriendsGoing({ e, light }: { e: CEvent; light?: boolean }) {
   return (
     <span className="flex items-center gap-2">
       <span className="flex -space-x-2">{faces.map((m) => <Portrait key={m.id} who={m} size={26} className={cx("ring-2", light ? "ring-brand-900" : "ring-white")} />)}</span>
-      <span className={cx("text-[13.5px]", light ? "text-white/85" : "text-muted")}>{known.length ? `${known[0].firstName}${e.taken > 1 ? ` et ${e.taken - 1} autres` : ""} y vont` : `${e.taken} participants`}</span>
+      <span className={cx("text-[13.5px]", light ? "text-white/85" : "text-muted")}>{known.length ? e.taken > 2 ? `${known[0].firstName} et ${e.taken - 1} autres y vont` : `${known[0].firstName} y va` : `${e.taken} participants`}</span>
     </span>
   );
 }

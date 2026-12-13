@@ -1,7 +1,7 @@
 "use client";
 
 import { AppleLogo, GoogleLogo } from "@phosphor-icons/react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useStore } from "@/lib/store";
 import { Btn, Sheet } from "./ui";
 
@@ -10,12 +10,21 @@ export function SocialButtons({ mode }: { mode: "in" | "up" }) {
   const [provider, setProvider] = useState<"google" | "apple" | null>(null);
   const [busy, setBusy] = useState(false);
   const { signUp, signIn, say } = useStore.getState();
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
   const go = () => {
     setBusy(true);
-    setTimeout(() => {
+    timer.current = setTimeout(() => {
+      const name = provider === "google" ? "Google" : "Apple";
       const email = provider === "google" ? "vous@gmail.com" : "vous@icloud.com";
-      if (!signIn(email)) signUp(email, provider!);
-      say(`Connecté avec ${provider === "google" ? "Google" : "Apple"}`);
+      if (signIn(email)) return say(`Connexion avec ${name} réussie`);
+      if (mode === "in") {
+        setBusy(false);
+        setProvider(null);
+        return say(`Aucun compte ${name} sur cet appareil. Créez d'abord un compte.`, "warn");
+      }
+      signUp(email, provider!);
+      say(`Compte créé avec ${name}`);
     }, 900);
   };
   return (

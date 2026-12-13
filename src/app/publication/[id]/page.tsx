@@ -14,7 +14,7 @@ export default function Publication() {
     <div className="flex min-h-full flex-col bg-white">
       <Header title="Publication" />
       {!post ? (
-        <Empty icon={<Newspaper size={30} />} title="Publication introuvable" text="Elle a peut-être été supprimée par son auteur." action={<Link href="/accueil"><Btn size="md">Retour au fil</Btn></Link>} />
+        <Empty icon={<Newspaper size={30} />} title="Publication introuvable" text="Elle a peut-être été supprimée par son auteur." action={<Btn href="/accueil" size="md">Retour au fil</Btn>} />
       ) : (
         <>
           <PostCard post={post} full />

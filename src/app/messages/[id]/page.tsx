@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, DotsThreeVertical, Flag, HeartBreak, PaperPlaneRight, Prohibit, UserCircle } from "@phosphor-icons/react";
+import { ArrowLeft, DotsThreeVertical, Flag, HeartBreak, PaperPlaneRight, UserCircle } from "@phosphor-icons/react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -41,7 +41,7 @@ export default function Chat() {
   return (
     <div className="flex h-full flex-col bg-mist">
       <header className="flex h-[60px] shrink-0 items-center gap-1 border-b border-line/70 bg-white px-2">
-        <IconBtn label="Retour" onClick={() => router.push("/messages")}><ArrowLeft size={22} /></IconBtn>
+        <IconBtn label="Retour" onClick={() => (window.history.length > 1 ? router.back() : router.replace("/messages"))}><ArrowLeft size={22} /></IconBtn>
         <Link href={`/membre/${id}`} className="flex min-w-0 flex-1 items-center gap-2.5">
           <Portrait who={m} size={40} />
           <span className="min-w-0">
@@ -87,7 +87,7 @@ export default function Chat() {
         </div>
       )}
       <div className="flex shrink-0 items-end gap-2 border-t border-line/70 bg-white px-3 pb-3 pt-2.5 safe-b">
-        <textarea rows={1} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }} placeholder={`Écrire à ${m.firstName}`} className="max-h-28 min-h-[46px] flex-1 resize-none rounded-[23px] bg-mist px-4 py-[11px] text-[16px] outline-none placeholder:text-faint focus:ring-2 focus:ring-brand-300" />
+        <textarea rows={1} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }} placeholder={`Écrire à ${m.firstName}`} aria-label={`Votre message à ${m.firstName}`} maxLength={1000} className="max-h-28 min-h-[46px] flex-1 resize-none rounded-[23px] bg-mist px-4 py-[11px] text-[16px] outline-none placeholder:text-faint focus:ring-2 focus:ring-brand-300" />
         <button aria-label="Envoyer" disabled={!text.trim()} onClick={() => send()} className="grid h-[46px] w-[46px] shrink-0 place-items-center rounded-full bg-brand-500 text-white transition active:scale-90 disabled:bg-brand-200"><PaperPlaneRight size={21} weight="fill" /></button>
       </div>
 
@@ -100,8 +100,8 @@ export default function Chat() {
       </Sheet>
       <MemberMenu open={safety} onClose={() => setSafety(false)} memberId={id} onBlocked={() => router.replace("/messages")} />
       <Sheet open={confirm} onClose={() => setConfirm(false)} title="Retirer ce Match ?">
-        <p className="text-[15px] leading-relaxed text-muted">{m.firstName} ne sera pas prévenu, mais vous ne pourrez plus vous écrire. Cette action est définitive.</p>
-        <div className="mt-5 flex gap-2.5"><Btn tone="line" className="flex-1" onClick={() => setConfirm(false)}>Annuler</Btn><Btn tone="danger" className="flex-1" onClick={() => { unmatch(id); say("Match retiré"); }}><Prohibit size={18} />Retirer</Btn></div>
+        <p className="text-[15px] leading-relaxed text-muted">{m.firstName} ne recevra aucune notification, mais vous ne pourrez plus vous écrire et la conversation sera effacée. Cette action est définitive.</p>
+        <div className="mt-5 flex gap-2.5"><Btn tone="line" className="flex-1" onClick={() => setConfirm(false)}>Annuler</Btn><Btn tone="danger" className="flex-1" onClick={() => { unmatch(id); say("Match retiré"); }}><HeartBreak size={18} />Retirer</Btn></div>
       </Sheet>
     </div>
   );

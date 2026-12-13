@@ -2,7 +2,7 @@
 
 import { Flag, Trash, X } from "@phosphor-icons/react";
 import { useParams, useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ReportSheet } from "@/components/shared";
 import { Certified, Portrait, useWho } from "@/components/ui";
 import { liveStories, useStore } from "@/lib/store";
@@ -10,18 +10,24 @@ import { ago } from "@/lib/utils";
 
 const DURATION = 5000;
 
-export default function StoryViewer() {
+export default function StoryPage() {
   const { id } = useParams<{ id: string }>();
+  // La clé remet le lecteur à zéro quand on passe à l'auteur suivant.
+  return <StoryViewer key={id} id={id} />;
+}
+
+function StoryViewer({ id }: { id: string }) {
   const router = useRouter();
   const stories = useStore((s) => s.stories);
   const blocked = useStore((s) => s.blocked);
+  const hidden = useStore((s) => s.hidden);
   const seeStory = useStore((s) => s.seeStory);
   const who = useWho(id);
   const [i, setI] = useState(0);
   const [paused, setPaused] = useState(false);
   const [report, setReport] = useState(false);
 
-  const live = useMemo(() => liveStories(stories).filter((s) => !blocked.includes(s.authorId)), [stories, blocked]);
+  const live = useMemo(() => liveStories(stories).filter((s) => !blocked.includes(s.authorId) && !hidden.includes(s.id)), [stories, blocked, hidden]);
   const authors = useMemo(() => [...new Set(live.map((s) => s.authorId))], [live]);
   const mine = useMemo(() => live.filter((s) => s.authorId === id).sort((a, b) => a.at - b.at), [live, id]);
   const story = mine[i];
@@ -33,12 +39,15 @@ export default function StoryViewer() {
   }, [i, mine.length, authors, id, router]);
   const prev = () => (i > 0 ? setI(i - 1) : router.back());
 
-  useEffect(() => { setI(0); }, [id]);
   useEffect(() => { if (story) seeStory(story.id); }, [story, seeStory]);
+  // Le temps restant est conservé pendant une pause, comme la barre de progression.
+  const left = useRef({ id: "", ms: DURATION });
   useEffect(() => {
     if (!story || paused || report) return;
-    const t = setTimeout(next, DURATION);
-    return () => clearTimeout(t);
+    if (left.current.id !== story.id) left.current = { id: story.id, ms: DURATION };
+    const started = Date.now();
+    const t = setTimeout(next, left.current.ms);
+    return () => { clearTimeout(t); left.current.ms = Math.max(300, left.current.ms - (Date.now() - started)); };
   }, [story, paused, report, next]);
   useEffect(() => { if (!story) router.replace("/accueil"); }, [story, router]);
   if (!story || !who) return <div className="h-full bg-brand-900" />;
@@ -69,7 +78,7 @@ export default function StoryViewer() {
       <button aria-label="Story précédente" onClick={prev} className="absolute inset-y-0 left-0 w-1/3" />
       <button aria-label="Story suivante" onClick={next} onPointerDown={() => setPaused(true)} onPointerUp={() => setPaused(false)} onPointerLeave={() => setPaused(false)} className="absolute inset-y-0 right-0 w-2/3" />
       {story.caption && <p className="pointer-events-none absolute inset-x-5 bottom-10 text-center text-[19px] font-medium leading-snug text-white [text-shadow:0_1px_8px_rgb(0_0_0/0.5)]">{story.caption}</p>}
-      <ReportSheet open={report} onClose={() => { setReport(false); next(); }} kind="story" targetId={story.id} />
+      <ReportSheet open={report} onClose={() => setReport(false)} kind="story" targetId={story.id} />
     </div>
   );
 }

@@ -38,7 +38,7 @@ function Splash() {
 function TabBar() {
   const path = usePathname();
   const unread = useStore((s) => Object.values(s.unread).reduce((a, b) => a + b, 0));
-  const newLikes = useStore((s) => s.likedMe.length);
+  const newLikes = useStore((s) => s.likedMe.filter((id) => !s.seenLikes.includes(id)).length);
   return (
     <nav className="shrink-0 border-t border-line bg-white safe-b" aria-label="Navigation principale">
       <ul className="flex px-1 pt-1.5">
@@ -50,7 +50,7 @@ function TabBar() {
               <Link href={href} aria-current={active ? "page" : undefined} className="flex flex-col items-center gap-0.5 py-1 transition active:scale-95">
                 <span className={cx("relative grid h-8 w-14 place-items-center rounded-full transition-colors", active && "bg-brand-100")}>
                   <Icon size={24} weight={active ? "fill" : "regular"} className={active ? "text-brand-600" : "text-muted"} />
-                  {badge > 0 && <span className="absolute right-1.5 top-0 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-brand-500 px-1 text-[11px] font-bold text-white ring-2 ring-white">{badge}</span>}
+                  {badge > 0 && <span aria-label={href === "/messages" ? `${badge} messages non lus` : `${badge} nouveaux likes`} className="absolute right-1.5 top-0 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-brand-500 px-1 text-[11px] font-bold text-white ring-2 ring-white">{badge}</span>}
                 </span>
                 <span className={cx("text-[11.5px]", active ? "font-semibold text-brand-700" : "font-medium text-muted")}>{label}</span>
               </Link>
@@ -98,7 +98,7 @@ function Toast() {
   return (
     <div key={toast.id} role="status" className="pointer-events-none fixed inset-x-0 bottom-24 z-[80] flex justify-center px-6">
       <div className="flex animate-pop items-center gap-2 rounded-full bg-brand-900 px-4 py-3 text-[14.5px] font-medium text-white shadow-float">
-        <Icon size={18} weight="fill" className={toast.tone === "warn" ? "text-gold-400" : "text-brand-300"} />
+        <Icon size={18} weight="fill" className={toast.tone === "warn" ? "text-[#ffab9d]" : "text-brand-300"} />
         {toast.text}
       </div>
     </div>
@@ -149,8 +149,9 @@ function Ticker() {
 function DemoPanel() {
   const s = useStore();
   const router = useRouter();
-  const ready = s.loggedIn && !!s.me;
-  const premium = isPremium(s);
+  const hydrated = useHydrated();
+  const ready = hydrated && s.loggedIn && !!s.me;
+  const premium = hydrated && isPremium(s);
   const tools = [
     { Icon: Heart, label: "Recevoir un like", run: () => s.demoIncomingLike() },
     { Icon: UserPlus, label: "Valider un filleul", run: () => { s.addReferral(); s.say("Un filleul a rejoint CoeurUni avec votre code"); } },
@@ -158,7 +159,7 @@ function DemoPanel() {
     { Icon: HandsPraying, label: "Vider mes quotas de likes", run: () => { useStore.setState({ likeDay: new Date().toDateString(), likeCount: 10 }); s.say("Quota de likes du jour atteint", "info"); } },
   ];
   return (
-    <aside className="hidden w-[300px] shrink-0 flex-col gap-4 self-center xl:flex">
+    <aside className="hidden w-[300px] shrink-0 flex-col gap-4 self-center lg:flex">
       <div className="rounded-[24px] bg-white/70 p-5 ring-1 ring-brand-200/70">
         <h2 className="font-display text-[17px] font-semibold text-brand-900">Outils de démonstration</h2>
         <p className="mt-1 text-[14px] leading-relaxed text-muted">Déclenchez ce que ferait le serveur, pour montrer chaque parcours sans attendre.</p>
@@ -212,18 +213,34 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   useEffect(() => { if (target && target !== path) router.replace(target); }, [target, path, router]);
   useEffect(() => { if (hydrated) refreshTime(); }, [hydrated, refreshTime]);
-  useEffect(() => { scroller.current?.scrollTo(0, 0); }, [path]);
+  // Un retour en arrière retrouve la position de lecture ; une nouvelle page s'ouvre en haut.
+  const positions = useRef<Record<string, number>>({});
+  const goingBack = useRef(false);
+  useEffect(() => {
+    const onPop = () => { goingBack.current = true; };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el) return;
+    const y = goingBack.current ? positions.current[path] ?? 0 : 0;
+    goingBack.current = false;
+    el.scrollTo(0, y);
+    const raf = requestAnimationFrame(() => el.scrollTo(0, y));
+    return () => cancelAnimationFrame(raf);
+  }, [path]);
 
   const showTabs = TABS.some((t) => t.href === path);
   const ready = hydrated && !target;
 
   return (
-    <div className="flex h-full items-stretch justify-center gap-14 sm:items-center sm:p-5">
+    <div className="flex h-full items-stretch justify-center gap-10 sm:items-center sm:p-5 xl:gap-14">
       <Intro />
       <div className="relative h-full w-full overflow-hidden bg-white sm:h-[min(860px,calc(100dvh-40px))] sm:w-[400px] sm:shrink-0 sm:rounded-[46px] sm:shadow-[0_40px_80px_-30px_rgb(61_36_105/0.55)] sm:ring-[10px] sm:ring-brand-900" style={{ transform: "translateZ(0)" }}>
         {!ready ? <Splash /> : (
           <div className="flex h-full flex-col">
-            <div ref={scroller} id="app-scroll" className="app-scroll relative min-h-0 flex-1 overflow-y-auto bg-mist">{children}</div>
+            <div ref={scroller} id="app-scroll" onScroll={(e) => { positions.current[path] = e.currentTarget.scrollTop; }} className="app-scroll relative min-h-0 flex-1 overflow-y-auto bg-mist">{children}</div>
             {showTabs && <TabBar />}
             <Banner />
             <Toast />

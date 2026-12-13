@@ -4,14 +4,14 @@ import { HandsPraying, ShareFat } from "@phosphor-icons/react";
 import { useState } from "react";
 import { shareLink } from "@/components/shared";
 import { Btn, Header } from "@/components/ui";
-import { THOUGHTS, todayThought } from "@/lib/data";
+import { pastThoughts, todayThought } from "@/lib/data";
 import { useStore } from "@/lib/store";
 
 export default function Pensee() {
   const say = useStore((s) => s.say);
   const t = todayThought();
   const [amen, setAmen] = useState(false);
-  const others = THOUGHTS.filter((x) => x !== t).slice(0, 3);
+  const others = pastThoughts(3);
   return (
     <div className="min-h-full bg-white">
       <div className="relative overflow-hidden bg-brand-600 pb-10 text-white">

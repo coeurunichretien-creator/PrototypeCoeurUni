@@ -14,32 +14,34 @@ export default function Inscription() {
   const [pwd, setPwd] = useState("");
   const [ok, setOk] = useState(false);
   const [tried, setTried] = useState(false);
-  const emailErr = !/^\S+@\S+\.\S+$/.test(email) ? "Saisissez une adresse e-mail valide." : "";
-  const pwdErr = pwd.length < 8 ? "8 caractères minimum." : "";
+  const [taken, setTaken] = useState(false);
+  const emailErr = taken ? "Un compte existe déjà avec cette adresse. Connectez-vous." : !/^\S+@\S+\.\S+$/.test(email.trim()) ? "Saisissez une adresse e-mail valide." : "";
+  const pwdErr = pwd.trim().length < 8 ? "8 caractères minimum." : "";
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     setTried(true);
     if (emailErr || pwdErr || !ok) return;
-    signUp(email.trim(), "email");
+    if (!signUp(email.trim(), "email")) setTaken(true);
   };
   return (
     <div className="min-h-full bg-white">
       <Header flat />
-      <form onSubmit={submit} className="px-6 pb-8">
-        <h1 className="font-display text-[30px] font-semibold leading-tight text-brand-900">Créer votre compte</h1>
+      <form onSubmit={submit} noValidate className="px-6 pb-8">
+        <h1 className="font-display text-[30px] font-semibold leading-tight text-brand-900">Créer mon compte</h1>
         <p className="mt-2 text-[16px] text-muted">L'inscription est gratuite, et l'offre gratuite permet vraiment de matcher et de discuter.</p>
         <div className="mt-7 space-y-4">
-          <Field label="Adresse e-mail" type="email" autoComplete="email" placeholder="prenom@exemple.com" value={email} onChange={(e) => setEmail(e.target.value)} error={tried ? emailErr : ""} />
+          <Field label="Adresse e-mail" type="email" autoComplete="email" placeholder="prenom@exemple.com" value={email} onChange={(e) => { setEmail(e.target.value); setTaken(false); }} error={tried ? emailErr : ""} />
           <Field label="Mot de passe" type="password" autoComplete="new-password" placeholder="8 caractères minimum" value={pwd} onChange={(e) => setPwd(e.target.value)} error={tried ? pwdErr : ""} />
         </div>
         <button type="button" role="checkbox" aria-checked={ok} onClick={() => setOk(!ok)} className="mt-5 flex items-start gap-3 text-left">
           <span className={cx("mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-lg border-2 transition", ok ? "border-brand-500 bg-brand-500 text-white" : tried ? "border-danger" : "border-line")}>{ok && <Check size={15} weight="bold" />}</span>
           <span className="text-[14.5px] leading-snug text-muted">J'ai plus de 18 ans et j'accepte les conditions d'utilisation et la charte de la communauté CoeurUni.</span>
         </button>
+        {tried && !ok && <p role="alert" className="mt-2 pl-9 text-[13px] text-danger">Cochez cette case pour créer votre compte.</p>}
         <Btn full className="mt-6" type="submit">Créer mon compte</Btn>
         <Divider>ou s'inscrire avec</Divider>
         <SocialButtons mode="up" />
-        <p className="mt-7 text-center text-[15px] text-muted">Déjà membre ? <Link href="/connexion" className="font-semibold text-brand-600">Se connecter</Link></p>
+        <p className="mt-7 text-center text-[15px] text-muted">Déjà membre ? <Link href="/connexion" className="inline-block py-2 font-semibold text-brand-600">Se connecter</Link></p>
       </form>
     </div>
   );

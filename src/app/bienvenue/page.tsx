@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Btn, Sheet, Wordmark } from "@/components/ui";
 import { useStore } from "@/lib/store";
-import { cx } from "@/lib/utils";
+import { ageFrom, cx } from "@/lib/utils";
 
 const SLIDES = [
   { img: "/img/e/e13.jpg", title: "Rencontrer quelqu'un qui partage votre foi", text: "Des membres sérieux, de toutes confessions chrétiennes, en Afrique et dans la diaspora. Ici, on vient pour se marier." },
@@ -15,6 +15,8 @@ const SLIDES = [
 export default function Bienvenue() {
   const [i, setI] = useState(0);
   const [demo, setDemo] = useState(false);
+  const [replace, setReplace] = useState<"homme" | "femme" | null>(null);
+  const hasAccount = useStore((s) => !!s.account);
   const startDemo = useStore((s) => s.startDemo);
   useEffect(() => {
     const t = setTimeout(() => setI((x) => (x + 1) % SLIDES.length), 5200);
@@ -33,7 +35,7 @@ export default function Bienvenue() {
       <div className="relative -mt-8 rounded-t-[32px] bg-white px-6 pb-6 pt-5 safe-b">
         <div className="flex gap-1.5" role="tablist" aria-label="Présentation">
           {SLIDES.map((_, k) => (
-            <button key={k} role="tab" aria-selected={k === i} aria-label={`Écran ${k + 1}`} onClick={() => setI(k)} className={cx("h-1.5 rounded-full transition-all", k === i ? "w-8 bg-brand-500" : "w-1.5 bg-brand-200")} />
+            <button key={k} role="tab" aria-selected={k === i} aria-label={`Écran ${k + 1}`} onClick={() => setI(k)} className="-my-3 py-3"><span className={cx("block h-1.5 rounded-full transition-all", k === i ? "w-8 bg-brand-500" : "w-1.5 bg-brand-200")} /></button>
           ))}
         </div>
         <div className="mt-4 min-h-[142px]">
@@ -41,22 +43,26 @@ export default function Bienvenue() {
           <p className="mt-2.5 text-[16px] leading-relaxed text-muted">{SLIDES[i].text}</p>
         </div>
         <div className="mt-3 flex flex-col gap-2.5">
-          <Link href="/inscription"><Btn full>Créer mon compte</Btn></Link>
-          <Link href="/connexion"><Btn full tone="soft">J'ai déjà un compte</Btn></Link>
+          <Btn href="/inscription" full>Créer mon compte</Btn>
+          <Btn href="/connexion" full tone="soft">J'ai déjà un compte</Btn>
         </div>
         <button onClick={() => setDemo(true)} className="mt-3 w-full py-1.5 text-center text-[14.5px] font-medium text-brand-600 underline decoration-brand-200 underline-offset-4">Explorer avec un compte de démonstration</button>
       </div>
       <Sheet open={demo} onClose={() => setDemo(false)} title="Compte de démonstration">
         <p className="text-[15px] leading-relaxed text-muted">Entrez directement dans l'app avec un profil déjà rempli, des likes reçus et un premier Match. Choisissez le point de vue à présenter.</p>
         <div className="mt-4 grid grid-cols-2 gap-3">
-          {([["homme", "David, 32 ans", "/img/p/m5.jpg"], ["femme", "Marie, 30 ans", "/img/p/f6.jpg"]] as const).map(([g, name, img]) => (
-            <button key={g} onClick={() => startDemo(g)} className="overflow-hidden rounded-[20px] border border-line text-left transition active:scale-95">
+          {([["homme", `David, ${ageFrom("1994-03-18")} ans`, "/img/p/m5.jpg"], ["femme", `Marie, ${ageFrom("1996-07-02")} ans`, "/img/p/f6.jpg"]] as const).map(([g, name, img]) => (
+            <button key={g} onClick={() => (hasAccount ? (setDemo(false), setReplace(g)) : startDemo(g))} className="overflow-hidden rounded-[20px] border border-line text-left transition active:scale-95">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={img} alt="" className="aspect-[4/5] w-full object-cover" />
               <span className="block px-3 py-2.5"><span className="block text-[15.5px] font-semibold">{name}</span><span className="block text-[13.5px] text-muted">Dakar, Sénégal</span></span>
             </button>
           ))}
         </div>
+      </Sheet>
+      <Sheet open={!!replace} onClose={() => setReplace(null)} title="Remplacer votre compte ?">
+        <p className="text-[15px] leading-relaxed text-muted">Un compte existe déjà sur cet appareil. Le compte de démonstration le remplace : son profil, ses Matchs et ses conversations seront effacés.</p>
+        <div className="mt-5 flex gap-2.5"><Btn tone="line" className="flex-1" onClick={() => setReplace(null)}>Garder mon compte</Btn><Btn tone="danger" className="flex-1" onClick={() => startDemo(replace!)}>Remplacer</Btn></div>
       </Sheet>
     </div>
   );

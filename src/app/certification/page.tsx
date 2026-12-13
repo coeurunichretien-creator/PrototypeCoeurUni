@@ -6,10 +6,11 @@ import { useRef, useState } from "react";
 import { Choice } from "@/components/profile";
 import { Btn, Header, Portrait } from "@/components/ui";
 import { useStore } from "@/lib/store";
-import { cx, fileToDataUrl } from "@/lib/utils";
+import { cx, readImage } from "@/lib/utils";
 
-function Capture({ label, hint, Icon, value, onChange, demo }: { label: string; hint: string; Icon: typeof Camera; value?: string; onChange: (v: string) => void; demo: string }) {
+function Capture({ label, hint, Icon, value, onChange, demo, camera }: { label: string; hint: string; Icon: typeof Camera; value?: string; onChange: (v: string) => void; demo: string; camera: "user" | "environment" }) {
   const file = useRef<HTMLInputElement>(null);
+  const say = useStore((s) => s.say);
   return (
     <div className={cx("rounded-[22px] border-2 p-4 transition", value ? "border-ok bg-ok-50/50" : "border-dashed border-brand-300 bg-brand-50/60")}>
       <div className="flex items-center gap-3.5">
@@ -26,7 +27,7 @@ function Capture({ label, hint, Icon, value, onChange, demo }: { label: string; 
         <Btn size="sm" tone={value ? "line" : "primary"} className="flex-1" onClick={() => file.current?.click()}><Camera size={17} />{value ? "Reprendre" : "Photographier"}</Btn>
         {!value && <Btn size="sm" tone="soft" className="flex-1" onClick={() => onChange(demo)}>Image de démo</Btn>}
       </div>
-      <input ref={file} type="file" accept="image/*" capture="user" hidden onChange={async (e) => { const f = e.target.files?.[0]; if (f) onChange(await fileToDataUrl(f, 500)); }} />
+      <input ref={file} type="file" accept="image/*" capture={camera} hidden onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (!f) return; const d = await readImage(f, 500); if (d) onChange(d); else say("Cette image n'a pas pu être lue", "warn"); }} />
     </div>
   );
 }
@@ -65,10 +66,10 @@ export default function Certification() {
       <Header title="Certifier mon compte" flat />
       <div className="flex-1 space-y-4 px-5 pb-6">
         <p className="text-[16px] leading-relaxed text-muted">Deux photos suffisent. Le badge <SealCheck size={17} weight="fill" className="inline text-brand-500" /> montre aux autres membres que vous êtes bien la personne que vous dites être.</p>
-        <Capture label="Votre selfie" hint="Visage dégagé, bien éclairé, sans lunettes de soleil." Icon={UserFocus} value={selfie} onChange={setSelfie} demo={me?.photo ?? "/img/p/m1.jpg"} />
-        <div><span className="mb-2 block text-[14px] font-medium">Type de pièce</span><Choice options={["Carte nationale d'identité", "Passeport", "Permis de conduire"]} value={type} onChange={setType} /></div>
-        <Capture label={type} hint="Photo nette, les quatre coins visibles, sans reflet." Icon={IdentificationCard} value={doc} onChange={setDoc} demo="/img/s/piece-demo.svg" />
-        <div className="flex gap-3 rounded-[20px] bg-mist p-4"><Lock size={22} weight="duotone" className="mt-0.5 shrink-0 text-brand-600" /><p className="text-[14px] leading-relaxed text-ink/80">Votre pièce d'identité reste privée. Elle n'est jamais visible par les autres membres, seulement par les personnes autorisées à vérifier les comptes. Certifié, vous pouvez toujours garder un avatar.</p></div>
+        <Capture label="Votre selfie" hint="Visage dégagé, bien éclairé, sans lunettes de soleil." Icon={UserFocus} value={selfie} onChange={setSelfie} demo={me?.photo ?? "/img/p/m1.jpg"} camera="user" />
+        <div><span className="mb-2 block text-[14px] font-medium">Type de pièce</span><Choice options={["Carte nationale d'identité", "Passeport", "Permis de conduire"]} value={type} onChange={(t) => { setType(t); setDoc(undefined); }} /></div>
+        <Capture label={type} hint="Photo nette, les quatre coins visibles, sans reflet." Icon={IdentificationCard} value={doc} onChange={setDoc} demo="/img/s/piece-demo.svg" camera="environment" />
+        <div className="flex gap-3 rounded-[20px] bg-mist p-4"><Lock size={22} weight="duotone" className="mt-0.5 shrink-0 text-brand-600" /><p className="text-[14px] leading-relaxed text-ink/80">Votre pièce d'identité reste privée. Elle n'est jamais visible par les autres membres, seulement par les personnes autorisées à vérifier les comptes. Une fois votre compte certifié, vous pouvez toujours garder un avatar.</p></div>
       </div>
       <div className="sticky bottom-0 border-t border-line/70 bg-white px-5 pb-4 pt-3 safe-b"><Btn full disabled={!selfie || !doc} onClick={() => { submitCertification(); say("Documents envoyés pour vérification"); }}>Envoyer pour vérification</Btn></div>
     </div>

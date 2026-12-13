@@ -7,7 +7,7 @@ import { VideoThumb } from "@/components/shared";
 import { Area, Btn, Field, Header, Portrait, Recorder } from "@/components/ui";
 import { PostKind, SAMPLE_PHOTOS } from "@/lib/data";
 import { useStore } from "@/lib/store";
-import { cx, fileToDataUrl, youtubeId } from "@/lib/utils";
+import { cx, readImage, youtubeId } from "@/lib/utils";
 
 const KINDS: { key: PostKind; label: string; Icon: typeof TextAa }[] = [
   { key: "texte", label: "Texte", Icon: TextAa },
@@ -43,7 +43,7 @@ export default function Publier() {
       <Header title="Nouvelle publication" right={<Btn size="sm" disabled={!valid} onClick={publish} className="mr-2">Publier</Btn>} />
       <div className="no-scrollbar flex gap-2 overflow-x-auto px-4 py-3">
         {KINDS.map(({ key, label, Icon }) => (
-          <button key={key} onClick={() => setKind(key)} aria-pressed={kind === key} className={cx("flex h-10 shrink-0 items-center gap-1.5 rounded-full px-4 text-[14.5px] font-semibold transition active:scale-95", kind === key ? "bg-brand-500 text-white" : "bg-brand-50 text-brand-700")}>
+          <button key={key} onClick={() => { setKind(key); setSec(0); }} aria-pressed={kind === key} className={cx("flex h-10 shrink-0 items-center gap-1.5 rounded-full px-4 text-[14.5px] font-semibold transition active:scale-95", kind === key ? "bg-brand-500 text-white" : "bg-brand-50 text-brand-700")}>
             <Icon size={18} />{label}
           </button>
         ))}
@@ -51,7 +51,7 @@ export default function Publier() {
       <div className="flex-1 space-y-4 px-4 pb-8">
         <div className="flex gap-3">
           <Portrait who={me} size={42} />
-          <Area rows={kind === "temoignage" ? 7 : 4} value={text} onChange={(e) => setText(e.target.value)} autoFocus maxLength={1200}
+          <Area rows={kind === "temoignage" ? 7 : 4} value={text} onChange={(e) => setText(e.target.value)} autoFocus maxLength={1200} aria-label="Texte de la publication"
             placeholder={kind === "temoignage" ? "Racontez ce que Dieu a fait. Votre histoire peut relever quelqu'un." : kind === "audio" ? "Un mot pour présenter votre audio (facultatif)" : kind === "video" ? "Pourquoi partagez-vous cette vidéo ? (facultatif)" : "Qu'avez-vous sur le cœur ?"}
             wrap="min-w-0 flex-1 pt-2" className={cx("border-0 !p-0 !ring-0", kind === "temoignage" && "font-verse text-[20px]")} />
         </div>
@@ -72,10 +72,10 @@ export default function Publier() {
               <div className="grid grid-cols-4 gap-2">
                 {SAMPLE_PHOTOS.map((p) => (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <button key={p} onClick={() => setImage(p)} className="aspect-square overflow-hidden rounded-2xl transition active:scale-90"><img src={p} alt="" className="h-full w-full object-cover" /></button>
+                  <button key={p} aria-label="Choisir cette image" onClick={() => setImage(p)} className="aspect-square overflow-hidden rounded-2xl transition active:scale-90"><img src={p} alt="" className="h-full w-full object-cover" /></button>
                 ))}
               </div>
-              <input ref={file} type="file" accept="image/*" hidden onChange={async (e) => { const f = e.target.files?.[0]; if (f) setImage(await fileToDataUrl(f)); }} />
+              <input ref={file} type="file" accept="image/*" hidden onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (!f) return; const d = await readImage(f); if (d) setImage(d); else say("Cette image n'a pas pu être lue", "warn"); }} />
             </div>
           )
         )}

@@ -5,8 +5,8 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import { MemberMenu } from "@/components/shared";
-import { AvatarArt, Btn, Certified, Empty, Sheet } from "@/components/ui";
-import { COMMUNITY_ONLY, FREE_LIKES_PER_DAY, byId } from "@/lib/data";
+import { AvatarArt, Btn, Certified, Empty, Missing, Sheet } from "@/components/ui";
+import { COMMUNITY_ONLY, FREE_LIKES_PER_DAY, byId, confessionOf, fem } from "@/lib/data";
 import { likesLeft, useStore } from "@/lib/store";
 import { commonPoints } from "@/lib/match";
 
@@ -17,13 +17,15 @@ export default function Membre() {
   const m = byId(id);
   const [menu, setMenu] = useState(false);
   const [quota, setQuota] = useState(false);
-  if (!m || !s.me) return null;
+  if (!s.me) return null;
+  if (!m) return <Missing title="Profil introuvable" text="Ce membre n'existe pas ou a supprimé son compte." />;
   if (s.blocked.includes(m.id)) {
     return <div className="grid min-h-full place-items-center bg-white"><Empty icon={<X size={28} />} title="Membre bloqué" text="Vous avez bloqué ce membre. Vous pouvez le débloquer depuis Paramètres." action={<Btn size="md" onClick={() => router.back()}>Retour</Btn>} /></div>;
   }
   const dating = m.gender !== s.me.gender && !COMMUNITY_ONLY.includes(m.id);
   const matched = s.matches.some((x) => x.memberId === m.id);
   const liked = s.liked.includes(m.id);
+  const unmatched = s.unmatched.includes(m.id);
   const friend = s.friends[m.id];
   const common = commonPoints(s.me, m);
   const like = () => {
@@ -31,7 +33,7 @@ export default function Membre() {
     if (s.like(m.id) === "ok") s.say(`Like envoyé à ${m.firstName}`);
   };
   const facts = [
-    [Cross, m.confession], [Church, m.church], [Clock, m.practice], [BookOpenText, `Verset préféré : ${m.verse}`],
+    [Cross, confessionOf(m)], [Church, m.church], [Clock, m.practice], [BookOpenText, `Verset préféré : ${m.verse}`],
   ] as const;
 
   return (
@@ -76,7 +78,7 @@ export default function Membre() {
             <h2 className="font-display text-[18px] font-semibold">Projet</h2>
             <div className="mt-3 rounded-[20px] bg-mist p-4">
               <p className="flex items-center gap-2 text-[16px] font-semibold"><HeartStraight size={19} weight="fill" className="text-brand-500" />{m.intent}</p>
-              <p className="mt-1 text-[14.5px] text-muted">Échéance souhaitée : {m.timeline.toLowerCase()}</p>
+              <p className="mt-1 text-[14.5px] text-muted">Échéance souhaitée : {m.timeline.charAt(0).toLowerCase() + m.timeline.slice(1)}</p>
             </div>
           </section>
         )}
@@ -86,13 +88,13 @@ export default function Membre() {
         </section>
         <section className="rounded-[22px] border border-line p-4">
           <h2 className="text-[16px] font-semibold">Amitié</h2>
-          <p className="mt-1 text-[14px] leading-relaxed text-muted">Ajouter {m.firstName} en ami ne crée ni like ni Match : l'amitié et les rencontres sont séparées.</p>
+          <p className="mt-1 text-[14px] leading-relaxed text-muted">Ajouter {m.firstName} à vos amis ne crée ni like ni Match : l'amitié et les rencontres sont séparées.</p>
           {friend === "friend" ? (
-            <div className="mt-3 flex items-center gap-2"><span className="flex h-11 flex-1 items-center justify-center gap-2 rounded-full bg-ok-50 text-[15px] font-semibold text-ok"><Check size={18} weight="bold" />Vous êtes amis</span><Btn tone="line" size="md" onClick={() => { s.removeFriend(m.id); s.say(`${m.firstName} retiré de vos amis`); }}><UserMinus size={18} /></Btn></div>
+            <div className="mt-3 flex items-center gap-2"><span className="flex h-11 flex-1 items-center justify-center gap-2 rounded-full bg-ok-50 text-[15px] font-semibold text-ok"><Check size={18} weight="bold" />Vous êtes amis</span><Btn tone="line" size="md" aria-label={`Retirer ${m.firstName} de mes amis`} onClick={() => { s.removeFriend(m.id); s.say(`${m.firstName} retiré${fem(m)} de vos amis`); }}><UserMinus size={18} /></Btn></div>
           ) : friend === "sent" ? (
-            <Btn full tone="soft" size="md" className="mt-3" onClick={() => { s.removeFriend(m.id); s.say("Demande annulée"); }}>Demande envoyée, annuler</Btn>
+            <Btn full tone="soft" size="md" className="mt-3" onClick={() => { s.removeFriend(m.id); s.say("Demande annulée"); }}>Annuler la demande</Btn>
           ) : friend === "received" ? (
-            <div className="mt-3 flex gap-2"><Btn size="md" className="flex-1" onClick={() => { s.answerFriend(m.id, true); s.say(`${m.firstName} fait partie de vos amis`); }}>Accepter</Btn><Btn size="md" tone="line" className="flex-1" onClick={() => s.answerFriend(m.id, false)}>Refuser</Btn></div>
+            <div className="mt-3 flex gap-2"><Btn size="md" className="flex-1" onClick={() => { s.answerFriend(m.id, true); s.say(`${m.firstName} fait partie de vos amis`); }}>Accepter</Btn><Btn size="md" tone="line" className="flex-1" onClick={() => { s.answerFriend(m.id, false); s.say("Demande refusée"); }}>Refuser</Btn></div>
           ) : (
             <Btn full tone="soft" size="md" className="mt-3" onClick={() => { s.sendFriend(m.id); s.say("Demande d'ami envoyée"); }}><UserPlus size={19} />Ajouter en ami</Btn>
           )}
@@ -102,7 +104,9 @@ export default function Membre() {
       {dating && (
         <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line/70 bg-white/95 px-5 pb-4 pt-3 backdrop-blur safe-b">
           {matched ? (
-            <Link href={`/messages/${m.id}`}><Btn full><ChatCircleDots size={21} weight="fill" />Écrire à {m.firstName}</Btn></Link>
+            <Btn href={`/messages/${m.id}`} full><ChatCircleDots size={21} weight="fill" />Écrire à {m.firstName}</Btn>
+          ) : unmatched ? (
+            <div className="flex h-[52px] items-center justify-center rounded-full bg-mist text-[15px] font-medium text-muted">Vous avez retiré ce Match</div>
           ) : liked ? (
             <div className="flex h-[52px] items-center justify-center gap-2 rounded-full bg-brand-50 text-[15.5px] font-semibold text-brand-700"><Heart size={20} weight="fill" />Like envoyé, en attente de réciprocité</div>
           ) : (
@@ -116,7 +120,7 @@ export default function Membre() {
       <MemberMenu open={menu} onClose={() => setMenu(false)} memberId={m.id} onBlocked={() => router.back()} />
       <Sheet open={quota} onClose={() => setQuota(false)} title="Vos likes du jour sont utilisés">
         <p className="text-[15.5px] leading-relaxed text-muted">L'offre gratuite comprend {FREE_LIKES_PER_DAY} likes par jour. Ils reviennent demain matin.</p>
-        <Link href="/premium"><Btn full tone="gold" className="mt-5">Likes illimités avec Premium</Btn></Link>
+        <Btn href="/premium" full tone="gold" className="mt-5">Likes illimités avec Premium</Btn>
       </Sheet>
     </div>
   );

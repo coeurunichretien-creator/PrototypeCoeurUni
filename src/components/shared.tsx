@@ -2,7 +2,7 @@
 
 import { ArrowBendUpLeft, ChatCircle, CheckCircle, DotsThree, Flag, HandsPraying, Lock, PaperPlaneRight, Play, Prohibit, ShareFat, Smiley, Trash } from "@phosphor-icons/react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Comment, Post, Prayer, REACTIONS } from "@/lib/data";
 import { useStore } from "@/lib/store";
 import { ago, cx, fcfa } from "@/lib/utils";
@@ -31,20 +31,30 @@ export function PaySheet({ open, onClose, label, amount, onPaid }: { open: boole
   const [method, setMethod] = useState<(typeof METHODS)[number]>(METHODS[0]);
   const [phone, setPhone] = useState("");
   const [card, setCard] = useState("");
-  useEffect(() => { if (open) { setStep("method"); setPhone(""); setCard(""); } }, [open]);
+  const [exp, setExp] = useState("");
+  const [cvc, setCvc] = useState("");
+  // Montant et libellé figés au moment du paiement : ils ne changent plus si les données bougent ensuite.
+  const [paid, setPaid] = useState({ label, amount });
+  const pay = useRef(onPaid);
+  pay.current = onPaid;
+  useEffect(() => { if (open) { setStep("method"); setPhone(""); setCard(""); setExp(""); setCvc(""); } }, [open]);
   useEffect(() => {
     if (step !== "wait") return;
-    const t = setTimeout(() => { onPaid(); setStep("done"); }, 2400);
+    const t = setTimeout(() => { pay.current(); setStep("done"); }, 2400);
     return () => clearTimeout(t);
-  }, [step, onPaid]);
-  const valid = method.kind === "mobile" ? phone.replace(/\D/g, "").length >= 9 : card.replace(/\D/g, "").length >= 12;
+  }, [step]);
+  const digits = (v: string) => v.replace(/\D/g, "");
+  const valid = method.kind === "mobile"
+    ? digits(phone).length >= 8 && digits(phone).length <= 13
+    : digits(card).length >= 13 && digits(card).length <= 19 && /^(0[1-9]|1[0-2])\/\d{2}$/.test(exp) && digits(cvc).length === 3;
+  const shown = step === "method" || step === "details" ? { label, amount } : paid;
 
   return (
     <Sheet open={open} onClose={step === "wait" ? () => {} : onClose} title={step === "done" ? "Paiement confirmé" : "Paiement"}>
       {step !== "done" && (
         <div className="mb-4 flex items-center justify-between rounded-2xl bg-brand-50 px-4 py-3.5">
-          <span className="text-[15px] text-brand-800">{label}</span>
-          <span className="font-display text-[19px] font-semibold text-brand-800">{fcfa(amount)}</span>
+          <span className="text-[15px] text-brand-800">{shown.label}</span>
+          <span className="font-display text-[19px] font-semibold text-brand-800">{fcfa(shown.amount)}</span>
         </div>
       )}
       {step === "method" && (
@@ -66,14 +76,17 @@ export function PaySheet({ open, onClose, label, amount, onPaid }: { open: boole
         <>
           <div className="mb-4 flex items-center gap-3"><PayLogo m={method} size={40} /><span className="text-[16px] font-semibold">{method.name}</span></div>
           {method.kind === "mobile" ? (
-            <Field label={`Numéro ${method.name}`} inputMode="tel" placeholder="77 123 45 67" value={phone} onChange={(e) => setPhone(e.target.value)} hint="Vous recevrez une demande de validation sur ce téléphone." autoFocus />
+            <Field label={`Numéro ${method.name}`} inputMode="tel" autoComplete="tel" maxLength={18} placeholder="77 123 45 67" value={phone} onChange={(e) => setPhone(e.target.value.replace(/[^\d +]/g, ""))} hint="Vous recevrez une demande de validation sur ce téléphone." autoFocus />
           ) : (
             <div className="space-y-3">
-              <Field label="Numéro de carte" inputMode="numeric" placeholder="4242 4242 4242 4242" value={card} onChange={(e) => setCard(e.target.value)} autoFocus />
-              <div className="grid grid-cols-2 gap-3"><Field label="Expiration" placeholder="MM/AA" /><Field label="Cryptogramme" placeholder="123" inputMode="numeric" /></div>
+              <Field label="Numéro de carte" inputMode="numeric" autoComplete="cc-number" maxLength={23} placeholder="4242 4242 4242 4242" value={card} onChange={(e) => setCard(digits(e.target.value).slice(0, 19).replace(/(\d{4})(?=\d)/g, "$1 "))} autoFocus />
+              <div className="grid grid-cols-2 gap-3">
+                <Field label="Expiration" placeholder="MM/AA" inputMode="numeric" autoComplete="cc-exp" maxLength={5} value={exp} onChange={(e) => { const d = digits(e.target.value).slice(0, 4); setExp(d.length > 2 ? `${d.slice(0, 2)}/${d.slice(2)}` : d); }} />
+                <Field label="Cryptogramme" placeholder="123" inputMode="numeric" autoComplete="cc-csc" maxLength={3} value={cvc} onChange={(e) => setCvc(digits(e.target.value))} />
+              </div>
             </div>
           )}
-          <Btn full className="mt-5" disabled={!valid} onClick={() => setStep("wait")}>Payer {fcfa(amount)}</Btn>
+          <Btn full className="mt-5" disabled={!valid} onClick={() => { setPaid({ label, amount }); setStep("wait"); }}>Payer {fcfa(amount)}</Btn>
           <button onClick={() => setStep("method")} className="mt-3 w-full text-center text-[14.5px] font-medium text-brand-600">Changer de moyen de paiement</button>
           <p className="mt-4 flex items-center justify-center gap-1.5 text-[12.5px] text-muted"><Lock size={13} /> Paiement simulé : aucun débit réel dans ce prototype.</p>
         </>
@@ -91,8 +104,8 @@ export function PaySheet({ open, onClose, label, amount, onPaid }: { open: boole
       {step === "done" && (
         <div className="flex flex-col items-center py-6 text-center">
           <CheckCircle size={68} weight="fill" className="animate-pop text-ok" />
-          <p className="mt-3 font-display text-[21px] font-semibold">{fcfa(amount)} payés</p>
-          <p className="mt-1 text-[15px] text-muted">{label}. Un reçu vous a été envoyé par e-mail.</p>
+          <p className="mt-3 font-display text-[21px] font-semibold">{fcfa(shown.amount)} payés</p>
+          <p className="mt-1 text-[15px] text-muted">{shown.label}. Un reçu vous a été envoyé par e-mail.</p>
           <Btn full className="mt-6" onClick={onClose}>Terminer</Btn>
         </div>
       )}
@@ -104,7 +117,7 @@ export function PaySheet({ open, onClose, label, amount, onPaid }: { open: boole
 
 const REASONS = ["Faux profil ou usurpation d'identité", "Contenu inapproprié ou offensant", "Harcèlement ou propos déplacés", "Arnaque ou demande d'argent", "Autre raison"];
 
-export function ReportSheet({ open, onClose, kind, targetId }: { open: boolean; onClose: () => void; kind: string; targetId: string }) {
+export function ReportSheet({ open, onClose, kind, targetId, onReported }: { open: boolean; onClose: () => void; kind: string; targetId: string; onReported?: () => void }) {
   const report = useStore((s) => s.report);
   const say = useStore((s) => s.say);
   return (
@@ -112,7 +125,7 @@ export function ReportSheet({ open, onClose, kind, targetId }: { open: boolean; 
       <p className="mb-2 text-[15px] leading-relaxed text-muted">Dites-nous ce qui ne va pas. L'équipe de modération examine chaque signalement, et la personne concernée n'est pas informée de votre identité.</p>
       <div className="-mx-4 divide-y divide-line">
         {REASONS.map((r) => (
-          <Row key={r} title={r} onClick={() => { report(kind, targetId, r); onClose(); say("Signalement envoyé à la modération"); }} />
+          <Row key={r} title={r} onClick={() => { report(kind, targetId, r); onClose(); say("Signalement envoyé à la modération"); onReported?.(); }} />
         ))}
       </div>
     </Sheet>
@@ -139,7 +152,7 @@ export function MemberMenu({ open, onClose, memberId, onBlocked }: { open: boole
         <p className="text-[15px] leading-relaxed text-muted">{who.firstName} ne pourra plus voir votre profil ni vous écrire, et disparaîtra de vos Matchs et de vos amis. Vous pourrez annuler depuis Paramètres, Membres bloqués.</p>
         <div className="mt-5 flex gap-2.5">
           <Btn tone="line" className="flex-1" onClick={() => setConfirm(false)}>Annuler</Btn>
-          <Btn tone="danger" className="flex-1" onClick={() => { block(memberId); setConfirm(false); onClose(); say(`${who.firstName} est bloqué`); onBlocked?.(); }}>Bloquer</Btn>
+          <Btn tone="danger" className="flex-1" onClick={() => { block(memberId); setConfirm(false); onClose(); say(`Vous avez bloqué ${who.firstName}`); onBlocked?.(); }}>Bloquer</Btn>
         </div>
       </Sheet>
     </>
@@ -150,7 +163,7 @@ export function MemberMenu({ open, onClose, memberId, onBlocked }: { open: boole
 
 function CommentItem({ c, onReply, nested }: { c: Comment; onReply?: () => void; nested?: boolean }) {
   const who = useWho(c.authorId);
-  const hidden = useStore((s) => s.hidden.includes(c.id));
+  const hidden = useStore((s) => s.hidden.includes(c.id) || s.blocked.includes(c.authorId));
   const [report, setReport] = useState(false);
   if (!who || hidden) return null;
   return (
@@ -163,8 +176,8 @@ function CommentItem({ c, onReply, nested }: { c: Comment; onReply?: () => void;
         </div>
         <div className="mt-1 flex gap-4 pl-2 text-[12.5px] font-medium text-muted">
           <span>{ago(c.at)}</span>
-          {onReply && <button onClick={onReply} className="text-brand-600">Répondre</button>}
-          {c.authorId !== "me" && <button onClick={() => setReport(true)}>Signaler</button>}
+          {onReply && <button onClick={onReply} className="-my-2 py-2 text-brand-600">Répondre</button>}
+          {c.authorId !== "me" && <button onClick={() => setReport(true)} className="-my-2 py-2">Signaler</button>}
         </div>
         {c.replies?.map((r) => <CommentItem key={r.id} c={r} nested />)}
       </div>
@@ -200,7 +213,7 @@ export function Comments({ scope, targetId, comments }: { scope: "post" | "praye
         )}
         <div className="flex items-center gap-2">
           <Portrait who={me} size={36} />
-          <input value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === "Enter" && send()} placeholder={scope === "post" ? "Écrire un commentaire" : "Écrire un encouragement"} className="h-11 min-w-0 flex-1 rounded-full bg-mist px-4 text-[15.5px] outline-none placeholder:text-faint focus:ring-2 focus:ring-brand-300" />
+          <input value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === "Enter" && send()} placeholder={scope === "post" ? "Écrire un commentaire" : "Écrire un encouragement"} aria-label={scope === "post" ? "Votre commentaire" : "Votre encouragement"} maxLength={400} className="h-11 min-w-0 flex-1 rounded-full bg-mist px-4 text-[15.5px] outline-none placeholder:text-faint focus:ring-2 focus:ring-brand-300" />
           <IconBtn label="Envoyer" onClick={send} disabled={!text.trim()} className="bg-brand-500 text-white hover:bg-brand-600 disabled:bg-brand-200"><PaperPlaneRight size={18} weight="fill" /></IconBtn>
         </div>
       </div>
@@ -210,17 +223,23 @@ export function Comments({ scope, targetId, comments }: { scope: "post" | "praye
 
 /* ---------- Publication ---------- */
 
-export async function shareLink(title: string, say: (t: string) => void) {
-  const url = typeof window !== "undefined" ? window.location.origin : "";
+/** Partage la page courante (ou `path`) ; renvoie vrai si le partage ou la copie a abouti. */
+export async function shareLink(title: string, say: (t: string, tone?: "ok" | "info" | "warn") => void, path?: string): Promise<boolean> {
+  const url = path ? window.location.origin + path : window.location.href;
   try {
-    if (navigator.share) await navigator.share({ title: "CoeurUni", text: title, url });
-    else { await navigator.clipboard.writeText(`${title} ${url}`); say("Lien copié"); }
-  } catch { say("Lien copié"); }
+    if (navigator.share) { await navigator.share({ title: "CoeurUni", text: title, url }); return true; }
+    await navigator.clipboard.writeText(`${title} ${url}`);
+    say("Lien copié");
+    return true;
+  } catch (e) {
+    if ((e as Error)?.name !== "AbortError") say("Le partage n'a pas abouti", "warn");
+    return false;
+  }
 }
 
-export function VideoThumb({ id, className }: { id: string; className?: string }) {
+export function VideoThumb({ id, className, title }: { id: string; className?: string; title?: string }) {
   return (
-    <a href={`https://www.youtube.com/watch?v=${id}`} target="_blank" rel="noreferrer" className={cx("group relative block aspect-video overflow-hidden bg-brand-900", className)}>
+    <a href={`https://www.youtube.com/watch?v=${id}`} target="_blank" rel="noreferrer" aria-label={`Regarder ${title ?? "la vidéo"} sur YouTube`} className={cx("group relative block aspect-video overflow-hidden bg-brand-900", className)}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={`https://i.ytimg.com/vi/${id}/hqdefault.jpg`} alt="" className="h-full w-full object-cover opacity-90" />
       <span className="absolute inset-0 grid place-items-center"><span className="grid h-14 w-14 place-items-center rounded-full bg-white/95 text-brand-600 shadow-float transition group-active:scale-90"><Play size={24} weight="fill" /></span></span>
@@ -233,6 +252,7 @@ export function PostCard({ post, full }: { post: Post; full?: boolean }) {
   const who = useWho(post.authorId);
   const { react, sharePost, deletePost, say } = useStore.getState();
   const blocked = useStore((s) => s.blocked.includes(post.authorId) || s.hidden.includes(post.id));
+  const gone = useStore((s) => [...s.hidden, ...s.blocked]);
   const [picker, setPicker] = useState(false);
   const [menu, setMenu] = useState(false);
   const [report, setReport] = useState(false);
@@ -241,7 +261,8 @@ export function PostCard({ post, full }: { post: Post; full?: boolean }) {
   const total = Object.values(post.reactions).reduce((a, b) => a + b, 0);
   const top = Object.entries(post.reactions).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k]) => REACTIONS.find((r) => r.key === k)!.emoji);
   const mine = REACTIONS.find((r) => r.key === post.myReaction);
-  const count = post.comments.reduce((a, c) => a + 1 + (c.replies?.length ?? 0), 0);
+  const seen = (c: Comment) => !gone.includes(c.id) && !gone.includes(c.authorId);
+  const count = post.comments.filter(seen).reduce((a, c) => a + 1 + (c.replies?.filter(seen).length ?? 0), 0);
   const profileHref = post.authorId === "me" ? "/moi" : `/membre/${post.authorId}`;
 
   return (
@@ -279,7 +300,7 @@ export function PostCard({ post, full }: { post: Post; full?: boolean }) {
           {mine ? <span className="text-[18px]">{mine.emoji}</span> : <Smiley size={20} />}{mine ? mine.label : "Réagir"}
         </button>
         <button onClick={() => setComments(true)} className="flex h-11 flex-1 items-center justify-center gap-2 rounded-full text-[14.5px] font-semibold text-muted transition active:bg-brand-50"><ChatCircle size={20} />Commenter</button>
-        <button onClick={() => { sharePost(post.id); shareLink(post.text.slice(0, 80), say); }} className="flex h-11 flex-1 items-center justify-center gap-2 rounded-full text-[14.5px] font-semibold text-muted transition active:bg-brand-50"><ShareFat size={20} />Partager</button>
+        <button onClick={async () => { if (await shareLink(post.text.slice(0, 80) || "Une publication sur CoeurUni", say, `/publication/${post.id}`)) sharePost(post.id); }} className="flex h-11 flex-1 items-center justify-center gap-2 rounded-full text-[14.5px] font-semibold text-muted transition active:bg-brand-50"><ShareFat size={20} />Partager</button>
       </div>
 
       <Sheet open={comments} onClose={() => setComments(false)} title="Commentaires" tall><Comments scope="post" targetId={post.id} comments={post.comments} /></Sheet>
@@ -317,10 +338,10 @@ export function PrayerCard({ prayer }: { prayer: Prayer }) {
       <p className="mt-3 font-verse text-[19px] leading-snug text-ink">{prayer.text}</p>
       {prayer.kind === "audio" && prayer.audioSec && <div className="mt-3"><AudioPlayer sec={prayer.audioSec} /></div>}
       <div className="mt-4 flex items-center gap-2">
-        <button onClick={() => support(prayer.id)} aria-pressed={!!prayer.supported} className={cx("flex h-11 items-center gap-2 rounded-full px-4 text-[14.5px] font-semibold transition active:scale-95", prayer.supported ? "bg-brand-500 text-white" : "bg-brand-50 text-brand-700")}>
+        {prayer.authorId !== "me" && <button onClick={() => support(prayer.id)} aria-pressed={!!prayer.supported} className={cx("flex h-11 items-center gap-2 rounded-full px-4 text-[14.5px] font-semibold transition active:scale-95", prayer.supported ? "bg-brand-500 text-white" : "bg-brand-50 text-brand-700")}>
           <HandsPraying size={19} weight={prayer.supported ? "fill" : "regular"} />{prayer.supported ? "Je prie avec vous" : "Je prie pour vous"}
-        </button>
-        <button onClick={() => setComments(true)} className="flex h-11 items-center gap-2 rounded-full px-3 text-[14.5px] font-semibold text-muted"><ChatCircle size={19} />{prayer.comments.length || ""}</button>
+        </button>}
+        <button onClick={() => setComments(true)} aria-label={`Encouragements, ${prayer.comments.length}`} className="flex h-11 items-center gap-2 rounded-full px-3 text-[14.5px] font-semibold text-muted"><ChatCircle size={19} />{prayer.comments.length || (prayer.authorId === "me" ? "Encouragements" : "")}</button>
         <span className="ml-auto text-[13.5px] text-muted">{prayer.supports} en prière</span>
       </div>
       <Sheet open={comments} onClose={() => setComments(false)} title="Encouragements" tall><Comments scope="prayer" targetId={prayer.id} comments={prayer.comments} /></Sheet>

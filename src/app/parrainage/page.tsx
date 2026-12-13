@@ -13,7 +13,7 @@ export default function Parrainage() {
   const text = `Je suis sur CoeurUni, l'app chrétienne de rencontres sérieuses et de communauté. Rejoins-moi avec mon code ${code} : ${link}`;
   const n = Math.min(REFERRAL_GOAL, filleuls.length);
   const unlocked = filleuls.length >= REFERRAL_GOAL;
-  const copy = async (v: string, label: string) => { try { await navigator.clipboard.writeText(v); } catch {} say(`${label} copié`); };
+  const copy = async (v: string, label: string) => { try { await navigator.clipboard.writeText(v); say(`${label} copié`); } catch { say("La copie n'a pas abouti, sélectionnez le texte à la main", "warn"); } };
   const share = [
     { label: "WhatsApp", Icon: WhatsappLogo, href: `https://wa.me/?text=${encodeURIComponent(text)}`, color: "bg-[#25d366] text-white" },
     { label: "SMS", Icon: ChatText, href: `sms:?&body=${encodeURIComponent(text)}`, color: "bg-brand-500 text-white" },
@@ -37,7 +37,7 @@ export default function Parrainage() {
 
         <div className="mt-4 grid grid-cols-3 gap-2.5">
           {share.map(({ label, Icon, href, color }) => (
-            <a key={label} href={href} target="_blank" rel="noreferrer" className="flex flex-col items-center gap-2 rounded-[20px] border border-line py-3.5 transition active:scale-95">
+            <a key={label} href={href} {...(href.startsWith("http") ? { target: "_blank", rel: "noreferrer" } : {})} className="flex flex-col items-center gap-2 rounded-[20px] border border-line py-3.5 transition active:scale-95">
               <span className={cx("grid h-11 w-11 place-items-center rounded-full", color)}><Icon size={22} weight="fill" /></span>
               <span className="text-[13.5px] font-semibold">{label}</span>
             </a>
@@ -49,7 +49,7 @@ export default function Parrainage() {
         <p className="mt-2 text-[14.5px] text-muted">{unlocked ? "Objectif atteint." : `${n} sur ${REFERRAL_GOAL} filleuls validés, encore ${REFERRAL_GOAL - n}.`}</p>
         <ul className="mt-3 divide-y divide-line/70">
           {filleuls.map((f, i) => (
-            <li key={i} className="flex items-center gap-3 py-3"><span className="grid h-10 w-10 place-items-center rounded-full bg-brand-100 font-display text-[16px] font-semibold text-brand-700">{f.name[0]}</span><span className="flex-1"><span className="block text-[15.5px] font-medium">{f.name}</span><span className="block text-[13px] text-muted">Inscrit {ago(f.at)}</span></span><span className="flex items-center gap-1 text-[13.5px] font-semibold text-ok"><CheckCircle size={17} weight="fill" />Validé</span></li>
+            <li key={i} className="flex items-center gap-3 py-3"><span className="grid h-10 w-10 place-items-center rounded-full bg-brand-100 font-display text-[16px] font-semibold text-brand-700">{f.name[0]}</span><span className="flex-1"><span className="block text-[15.5px] font-medium">{f.name}</span><span className="block text-[13px] text-muted">Inscription {ago(f.at)}</span></span><span className="flex items-center gap-1 text-[13.5px] font-semibold text-ok"><CheckCircle size={17} weight="fill" />Inscription validée</span></li>
           ))}
         </ul>
 

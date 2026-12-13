@@ -3,7 +3,7 @@
 import { CalendarHeart, Crown, Gear, Gift, Lightning, PencilSimple, SealCheck, ShieldCheck, UsersThree } from "@phosphor-icons/react";
 import Link from "next/link";
 import { Certified, IconBtn, Portrait, Row } from "@/components/ui";
-import { REFERRAL_GOAL } from "@/lib/data";
+import { REFERRAL_GOAL, confessionOf } from "@/lib/data";
 import { isBoosted, isPremium, useStore } from "@/lib/store";
 import { ageFrom, cx, remaining } from "@/lib/utils";
 
@@ -20,7 +20,7 @@ export default function Moi() {
     <div className="pb-8">
       <header className="flex h-14 items-center px-4">
         <h1 className="flex-1 font-display text-[24px] font-semibold">Mon profil</h1>
-        <Link href="/parametres"><IconBtn label="Paramètres" className="bg-white shadow-soft"><Gear size={21} /></IconBtn></Link>
+        <IconBtn href="/parametres" label="Paramètres" className="bg-white shadow-soft"><Gear size={21} /></IconBtn>
       </header>
 
       <section className="mx-3 rounded-[26px] bg-white p-5 shadow-soft">
@@ -28,11 +28,11 @@ export default function Moi() {
           <Portrait who={me} size={84} ring={premium ? "gold" : "story"} />
           <div className="min-w-0 flex-1">
             <h2 className="flex items-center gap-1.5 font-display text-[23px] font-semibold leading-tight"><span className="truncate">{me.firstName}, {ageFrom(me.birth)}</span>{s.certification === "certified" && <Certified size={21} />}</h2>
-            <p className="text-[14.5px] text-muted">{me.city}, {me.country}</p>
+            <p className="text-[14.5px] text-muted">{s.privacy.showCity ? `${me.city}, ${me.country}` : `${me.country} (ville masquée)`}</p>
             <div className="mt-1.5 flex flex-wrap gap-1.5">
               {premium && <span className="flex items-center gap-1 rounded-full bg-gold-50 px-2.5 py-1 text-[12.5px] font-semibold text-gold-700 ring-1 ring-gold-100"><Crown size={13} weight="fill" />Premium</span>}
               {boosted && <span className="flex items-center gap-1 rounded-full bg-brand-500 px-2.5 py-1 text-[12.5px] font-semibold text-white"><Lightning size={13} weight="fill" />Boost actif</span>}
-              <span className="rounded-full bg-brand-50 px-2.5 py-1 text-[12.5px] font-medium text-brand-700">{me.confession}</span>
+              <span className="rounded-full bg-brand-50 px-2.5 py-1 text-[12.5px] font-medium text-brand-700">{confessionOf(me)}</span>
             </div>
           </div>
         </div>
@@ -47,7 +47,7 @@ export default function Moi() {
       {s.certification !== "certified" && (
         <Link href="/certification" className="mx-3 mt-3 flex items-center gap-3.5 rounded-[22px] bg-brand-600 p-4 text-white shadow-soft transition active:scale-[0.99]">
           <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-white/15"><SealCheck size={26} weight="fill" /></span>
-          <span className="flex-1"><span className="block font-display text-[17px] font-semibold">{s.certification === "pending" ? "Vérification en cours" : "Certifiez votre compte"}</span><span className="block text-[14px] leading-snug text-white/80">{s.certification === "pending" ? "Nous examinons vos documents. Vous serez prévenu." : "Un selfie et une pièce d'identité. Les membres certifiés reçoivent plus de réponses."}</span></span>
+          <span className="flex-1"><span className="block font-display text-[17px] font-semibold">{s.certification === "pending" ? "Vérification en cours" : "Certifiez votre compte"}</span><span className="block text-[14px] leading-snug text-white/80">{s.certification === "pending" ? "Nous examinons vos documents et vous prévenons dès que c'est fait." : "Un selfie et une pièce d'identité. Les membres certifiés reçoivent plus de réponses."}</span></span>
         </Link>
       )}
 
@@ -73,9 +73,9 @@ export default function Moi() {
       </Link>
 
       <div className="mx-3 mt-3 divide-y divide-line/70 overflow-hidden rounded-[22px] bg-white shadow-soft">
-        <Link href="/communaute" className="block"><Row icon={<UsersThree size={20} />} title="Mes amis" sub={`${friends} ami${friends > 1 ? "s" : ""} dans la communauté`} onClick={() => {}} /></Link>
-        <Link href="/evenements" className="block"><Row icon={<CalendarHeart size={20} />} title="Mes événements" sub={s.tickets.length ? `${s.tickets.length} billet${s.tickets.length > 1 ? "s" : ""}` : "Aucun billet pour l'instant"} onClick={() => {}} /></Link>
-        <Link href="/parametres" className="block"><Row icon={<ShieldCheck size={20} />} title="Confidentialité et sécurité" sub="Visibilité, notifications, membres bloqués" onClick={() => {}} /></Link>
+        <Row href="/communaute" icon={<UsersThree size={20} />} title="Mes amis" sub={`${friends} ami${friends > 1 ? "s" : ""} dans la communauté`} />
+        <Row href="/evenements?vue=miens" icon={<CalendarHeart size={20} />} title="Mes événements" sub={s.tickets.length ? `${s.tickets.length} billet${s.tickets.length > 1 ? "s" : ""}` : "Aucun billet pour l'instant"} />
+        <Row href="/parametres" icon={<ShieldCheck size={20} />} title="Confidentialité et sécurité" sub="Visibilité, notifications, membres bloqués" />
       </div>
     </div>
   );

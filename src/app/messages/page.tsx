@@ -21,7 +21,7 @@ export default function Messages() {
         <h1 className="font-display text-[24px] font-semibold">Messages</h1>
       </header>
       {matches.length === 0 ? (
-        <Empty icon={<ChatCircleDots size={30} weight="duotone" />} title="Pas encore de conversation" text="Les discussions s'ouvrent quand l'intérêt est réciproque. Likez des profils pour créer vos premiers Matchs." action={<Link href="/rencontres"><Btn size="md">Découvrir des profils</Btn></Link>} />
+        <Empty icon={<ChatCircleDots size={30} weight="duotone" />} title="Pas encore de conversation" text="Les discussions s'ouvrent quand l'intérêt est réciproque. Likez des profils pour créer vos premiers Matchs." action={<Btn href="/rencontres" size="md">Découvrir des profils</Btn>} />
       ) : (
         <>
           {fresh.length > 0 && (

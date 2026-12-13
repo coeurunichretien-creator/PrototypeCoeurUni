@@ -5,9 +5,9 @@ import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import { DateBlock, FriendsGoing, TicketCode, seatsLabel } from "@/components/events";
 import { PaySheet, shareLink } from "@/components/shared";
-import { Btn, Portrait, Sheet } from "@/components/ui";
+import { Btn, Missing, Portrait, Sheet } from "@/components/ui";
 import { byId } from "@/lib/data";
-import { fromPrice, hasPresale, isDoorPrice, tierLeft, tierPrice } from "@/lib/events";
+import { fromPrice, hasEnded, hasPresale, isDoorPrice, tierLeft, tierPrice } from "@/lib/events";
 import { useStore } from "@/lib/store";
 import { cx, eventDate, fcfa } from "@/lib/utils";
 
@@ -18,14 +18,15 @@ export default function EventDetail() {
   const ticket = useStore((s) => s.tickets.find((t) => t.eventId === id));
   const saved = useStore((s) => s.interested.includes(id));
   const me = useStore((s) => s.me);
-  const { rsvp, cancelRsvp, toggleInterested, say } = useStore.getState();
+  const { rsvp, cancelRsvp, toggleInterested, withdrawEvent, say } = useStore.getState();
   const [pay, setPay] = useState(false);
   const [showTicket, setShowTicket] = useState(false);
   const [cancel, setCancel] = useState(false);
   const [choose, setChoose] = useState(false);
   const [tierId, setTierId] = useState("");
   const [qty, setQty] = useState(1);
-  if (!e) return null;
+  const [withdraw, setWithdraw] = useState(false);
+  if (!e) return <Missing title="Événement introuvable" text="Il a peut-être été retiré par son organisateur." />;
   const d = eventDate(e.at);
   const seats = seatsLabel(e);
   const organizer = e.organizerId ? byId(e.organizerId) : null;
@@ -36,7 +37,20 @@ export default function EventDetail() {
   const maxQty = tier ? Math.min(6, tierLeft(tier)) : 1;
   const count = Math.min(qty, maxQty);
   const total = tier ? tierPrice(e, tier) * count : 0;
-  const canBook = !e.pending && !ticket && !seats.full;
+  const ended = hasEnded(e);
+  const canBook = !e.pending && !ticket && !seats.full && !ended;
+  const back = () => (window.history.length > 1 ? router.back() : router.replace("/evenements"));
+  const toAgenda = () => {
+    const stamp = (t: number) => new Date(t).toISOString().replace(/[-:]|\.\d{3}/g, "");
+    const esc = (t: string) => t.replace(/([,;\\])/g, "\\$1");
+    const ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//CoeurUni//FR", "BEGIN:VEVENT", `UID:${e.id}@coeuruni`, `DTSTAMP:${stamp(Date.now())}`, `DTSTART:${stamp(e.at)}`, `DTEND:${stamp(e.at + e.durationH * 3600_000)}`, `SUMMARY:${esc(e.title)}`, `LOCATION:${esc(e.online ? e.place : `${e.place}, ${e.city}`)}`, "END:VEVENT", "END:VCALENDAR"].join("\r\n");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([ics], { type: "text/calendar" }));
+    a.download = "evenement-coeuruni.ics";
+    a.click();
+    URL.revokeObjectURL(a.href);
+    say("Fichier agenda téléchargé");
+  };
   const presaleEnd = eventDate(e.presaleEnd - 60_000);
   const pick = (id?: string) => {
     if (!canBook) return;
@@ -59,7 +73,7 @@ export default function EventDetail() {
         <img src={e.image} alt="" className="h-full w-full object-cover" />
         <div className="absolute inset-0 bg-gradient-to-b from-brand-900/50 via-transparent to-transparent" />
         <div className="absolute inset-x-3 top-3 flex gap-2">
-          <button aria-label="Retour" onClick={() => router.back()} className="grid h-10 w-10 place-items-center rounded-full bg-white/20 text-white backdrop-blur"><ArrowLeft size={21} /></button>
+          <button aria-label="Retour" onClick={back} className="grid h-10 w-10 place-items-center rounded-full bg-white/20 text-white backdrop-blur"><ArrowLeft size={21} /></button>
           <span className="flex-1" />
           <button aria-label={saved ? "Retirer de mes événements" : "Ça m'intéresse"} aria-pressed={saved} onClick={() => { toggleInterested(e.id); say(saved ? "Retiré de vos événements" : "Ajouté à vos événements"); }} className={cx("grid h-10 w-10 place-items-center rounded-full backdrop-blur", saved ? "bg-white text-brand-600" : "bg-white/20 text-white")}><BookmarkSimple size={20} weight={saved ? "fill" : "regular"} /></button>
           <button aria-label="Partager" onClick={() => shareLink(e.title, say)} className="grid h-10 w-10 place-items-center rounded-full bg-white/20 text-white backdrop-blur"><ShareFat size={20} /></button>
@@ -151,7 +165,8 @@ export default function EventDetail() {
 
       <div className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-4 border-t border-line/70 bg-white px-5 pb-4 pt-3 safe-b">
         <div><div className="font-display text-[20px] font-semibold leading-none">{e.tiers.length > 1 && <span className="mr-1 text-[13px] font-medium text-muted">Dès</span>}{fcfa(fromPrice(e))}</div><div className="mt-1 text-[12.5px] text-muted">{!paid ? "Entrée libre" : !presale ? "par personne" : door ? "tarif jour J" : "tarif prévente"}</div></div>
-        {e.pending ? <Btn disabled className="flex-1">En attente de validation</Btn>
+        {e.pending ? <Btn tone="soft" className="flex-1" onClick={() => setWithdraw(true)}>Retirer ma proposition</Btn>
+          : ended ? <Btn disabled className="flex-1">Événement terminé</Btn>
           : ticket ? <Btn tone="soft" className="flex-1" onClick={() => setShowTicket(true)}><Ticket size={20} />Voir mon billet</Btn>
           : seats.full ? <Btn tone="soft" className="flex-1" onClick={() => { toggleInterested(e.id); say(saved ? "Retiré de vos événements" : "Nous vous préviendrons si une place se libère"); }}>{saved ? "Alerte activée" : "Complet, me prévenir"}</Btn>
           : <Btn className="flex-1" onClick={book}>{paid ? "Choisir mon billet" : "Je participe"}</Btn>}
@@ -201,14 +216,18 @@ export default function EventDetail() {
                 <span><span className="block text-[13px] text-muted">Participant</span><span className="block text-[16px] font-semibold">{me?.firstName} {me?.lastName}</span>{ticket.tierName && <><span className="mt-2 block text-[13px] text-muted">Billet</span><span className="block text-[15px] font-semibold">{ticket.tierName}{ticket.qty > 1 && `, ${ticket.qty} places`}</span></>}<span className="mt-2 block text-[13px] text-muted">Référence</span><span className="block font-display text-[19px] font-semibold tracking-wide text-brand-800">{ticket.code}</span></span>
               </div>
             </div>
-            <Btn full tone="soft" className="mt-4" onClick={() => say("Ajouté à votre agenda")}><CalendarPlus size={20} />Ajouter à mon agenda</Btn>
+            <Btn full tone="soft" className="mt-4" onClick={toAgenda}><CalendarPlus size={20} />Ajouter à mon agenda</Btn>
             <button onClick={() => { setShowTicket(false); setCancel(true); }} className="mt-2 w-full py-2.5 text-center text-[14.5px] font-medium text-danger">Annuler ma participation</button>
           </>
         )}
       </Sheet>
       <Sheet open={cancel} onClose={() => setCancel(false)} title="Annuler votre participation ?">
         <p className="text-[15px] leading-relaxed text-muted">Votre place sera proposée à un autre membre.{paid && " Le remboursement suit les conditions de l'organisateur."}</p>
-        <div className="mt-5 flex gap-2.5"><Btn tone="line" className="flex-1" onClick={() => setCancel(false)}>Garder ma place</Btn><Btn tone="danger" className="flex-1" onClick={() => { cancelRsvp(e.id); setCancel(false); say("Participation annulée"); }}>Annuler</Btn></div>
+        <div className="mt-5 flex gap-2.5"><Btn tone="line" className="flex-1" onClick={() => setCancel(false)}>Garder ma place</Btn><Btn tone="danger" className="flex-1" onClick={() => { cancelRsvp(e.id); setCancel(false); say("Participation annulée"); }}>Oui, annuler</Btn></div>
+      </Sheet>
+      <Sheet open={withdraw} onClose={() => setWithdraw(false)} title="Retirer votre proposition ?">
+        <p className="text-[15px] leading-relaxed text-muted">L'événement ne sera pas publié et disparaîtra de vos événements.</p>
+        <div className="mt-5 flex gap-2.5"><Btn tone="line" className="flex-1" onClick={() => setWithdraw(false)}>Garder</Btn><Btn tone="danger" className="flex-1" onClick={() => { withdrawEvent(e.id); say("Proposition retirée"); router.replace("/evenements?vue=miens"); }}>Retirer</Btn></div>
       </Sheet>
     </div>
   );

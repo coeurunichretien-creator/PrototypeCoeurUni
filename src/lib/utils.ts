@@ -39,7 +39,8 @@ export function eventDate(at: number): { day: string; month: string; weekday: st
 export const fcfa = (n: number) => (n === 0 ? "Gratuit" : `${n.toLocaleString("fr-FR").replace(/ | /g, " ")} FCFA`);
 
 export function ageFrom(birth: string): number {
-  const b = new Date(birth);
+  const [y, mo, d] = birth.split("-").map(Number);
+  const b = new Date(y, (mo || 1) - 1, d || 1);
   const n = new Date();
   let a = n.getFullYear() - b.getFullYear();
   if (n.getMonth() < b.getMonth() || (n.getMonth() === b.getMonth() && n.getDate() < b.getDate())) a--;
@@ -48,9 +49,15 @@ export function ageFrom(birth: string): number {
 
 export const mmss = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, "0")}`;
 
+/** Identifiant d'une vidéo YouTube, ou null si le lien ne vient pas de YouTube. */
 export function youtubeId(url: string): string | null {
-  const m = url.match(/(?:youtu\.be\/|v=|shorts\/|embed\/)([\w-]{11})/);
-  return m ? m[1] : null;
+  let u: URL;
+  try { u = new URL(/^https?:\/\//i.test(url.trim()) ? url.trim() : `https://${url.trim()}`); } catch { return null; }
+  const host = u.hostname.replace(/^(www|m|music)\./, "");
+  const id = host === "youtu.be" ? u.pathname.slice(1).split("/")[0]
+    : host === "youtube.com" ? u.searchParams.get("v") ?? u.pathname.match(/^\/(?:shorts|embed|live)\/([\w-]{11})/)?.[1] ?? ""
+    : "";
+  return /^[\w-]{11}$/.test(id) ? id : null;
 }
 
 /** Réduit une image choisie par l'utilisateur pour tenir dans le stockage du navigateur. */
@@ -71,6 +78,9 @@ export function fileToDataUrl(file: File, max = 900): Promise<string> {
     img.src = url;
   });
 }
+
+/** Comme fileToDataUrl, mais renvoie null si le fichier n'est pas une image lisible. */
+export const readImage = (file: File, max?: number) => fileToDataUrl(file, max).catch(() => null);
 
 export const cx = (...a: (string | false | null | undefined)[]) => a.filter(Boolean).join(" ");
 

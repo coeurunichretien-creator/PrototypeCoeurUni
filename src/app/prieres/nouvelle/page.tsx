@@ -16,9 +16,9 @@ export default function NouvellePriere() {
   const [text, setText] = useState("");
   const [sec, setSec] = useState(0);
   const none = left.ecrit <= 0 && left.audio <= 0;
-  const valid = left[kind] > 0 && (kind === "ecrit" ? text.trim().length >= 10 : sec > 0 && text.trim().length >= 3);
+  const valid = left[kind] > 0 && (kind === "ecrit" ? text.trim().length >= 10 : sec > 0);
   const submit = () => {
-    if (!addPrayer(kind, text.trim(), kind === "audio" ? sec : undefined)) return say("Quota du mois atteint", "warn");
+    if (!addPrayer(kind, text.trim() || "Intention confiée de vive voix", kind === "audio" ? sec : undefined)) return say("Quota du mois atteint", "warn");
     say("Intention confiée à la communauté");
     router.replace("/accueil?vue=prieres");
   };
@@ -29,7 +29,7 @@ export default function NouvellePriere() {
       <div className="flex-1 px-4 pb-6 pt-2">
         <div className="grid grid-cols-2 gap-2.5">
           {([["ecrit", "Écrite", PencilSimpleLine], ["audio", "Audio", Microphone]] as const).map(([k, label, Icon]) => (
-            <button key={k} disabled={left[k] <= 0} aria-pressed={kind === k} onClick={() => setKind(k)} className={cx("rounded-[20px] border-2 p-3.5 text-left transition active:scale-[0.98] disabled:opacity-45", kind === k ? "border-brand-500 bg-brand-50/70" : "border-line")}>
+            <button key={k} disabled={left[k] <= 0} aria-pressed={kind === k} onClick={() => { setKind(k); setSec(0); }} className={cx("rounded-[20px] border-2 p-3.5 text-left transition active:scale-[0.98] disabled:opacity-45", kind === k ? "border-brand-500 bg-brand-50/70" : "border-line")}>
               <Icon size={22} className="text-brand-600" />
               <span className="mt-2 block text-[16px] font-semibold">{label}</span>
               <span className="block text-[13.5px] text-muted">{Math.max(0, left[k])} sur {PRAYER_QUOTA[k]} ce mois-ci</span>
@@ -41,7 +41,7 @@ export default function NouvellePriere() {
         ) : (
           <div className="mt-5 space-y-4">
             {kind === "audio" && <Recorder onDone={setSec} max={120} />}
-            <Area label={kind === "audio" ? "En une phrase, pour quoi priez-vous ?" : "Votre intention"} rows={kind === "audio" ? 2 : 6} maxLength={500} value={text} onChange={(e) => setText(e.target.value)} placeholder={kind === "audio" ? "Pour ma famille, pour un examen…" : "Seigneur, je te confie…"} className={kind === "ecrit" ? "font-verse text-[20px]" : ""} />
+            <Area label={kind === "audio" ? "En une phrase, pour quoi priez-vous ? (facultatif)" : "Votre intention"} rows={kind === "audio" ? 2 : 6} maxLength={500} value={text} onChange={(e) => setText(e.target.value)} placeholder={kind === "audio" ? "Pour ma famille, pour un examen…" : "Seigneur, je te confie…"} className={kind === "ecrit" ? "font-verse text-[20px]" : ""} />
             <p className="text-[13.5px] leading-relaxed text-muted">Votre intention est visible par les membres de CoeurUni. Ils peuvent la soutenir et vous laisser un encouragement.</p>
           </div>
         )}

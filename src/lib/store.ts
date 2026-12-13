@@ -1,7 +1,7 @@
 "use client";
 
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
+import { createJSONStorage, persist } from "zustand/middleware";
 import {
   AUTO_REPLIES, BOOSTS, CEvent, COMMUNITY_ONLY, Comment, FREE_LIKES_PER_DAY, Gender, MEMBERS, PRAYER_QUOTA, PREMIUM_PLANS, Post, PostKind, Prayer,
   REFERRAL_GOAL, Story, byId, seedEvents, seedPosts, seedPrayers, seedStories,
@@ -20,7 +20,7 @@ export type Notif = { id: string; type: NotifType; title: string; text: string; 
 export type Message = { id: string; from: "me" | "them"; text: string; at: number };
 export type Match = { memberId: string; at: number };
 export type Filters = { country: string; city: string; ageMin: number; ageMax: number; confession: string; intent: string; certifiedOnly: boolean; onlineOnly: boolean; practice: string };
-type QueueItem = { id: string; kind: "likeback" | "typing" | "reply" | "friendAccept" | "certified" | "firstMessage"; at: number; memberId?: string };
+type QueueItem = { id: string; kind: "likeback" | "typing" | "reply" | "friendAccept" | "certified" | "firstMessage" | "eventOk"; at: number; memberId?: string };
 export type Ticket = { eventId: string; code: string; at: number; tierId?: string; tierName?: string; qty: number; paid: number };
 export type Report = { id: string; kind: string; targetId: string; reason: string; at: number };
 
@@ -42,6 +42,10 @@ type Data = {
   autoRenew: boolean;
   boostUntil: number;
   liked: string[]; passed: string[]; likedMe: string[]; matches: Match[];
+  /** Matchs retirés : ces membres ne reviennent plus dans les rencontres. */
+  unmatched: string[];
+  /** Likes reçus déjà vus, pour ne compter que les nouveaux dans la barre d'onglets. */
+  seenLikes: string[];
   likeDay: string; likeCount: number;
   chats: Record<string, Message[]>; unread: Record<string, number>;
   friends: Record<string, "friend" | "sent" | "received">;
@@ -67,7 +71,7 @@ type Transient = {
 };
 
 type Actions = {
-  signUp: (email: string, provider: "email" | "google" | "apple") => void;
+  signUp: (email: string, provider: "email" | "google" | "apple") => boolean;
   verifyEmail: () => void;
   signIn: (email: string) => boolean;
   signOut: () => void;
@@ -79,7 +83,8 @@ type Actions = {
   setFilters: (f: Filters) => void;
   like: (id: string) => "ok" | "match" | "quota";
   pass: (id: string) => void;
-  rewind: () => void;
+  rewind: (id?: string) => void;
+  seeLikes: () => void;
   closeMatchReveal: () => void;
   sendMessage: (memberId: string, text: string) => void;
   openChat: (memberId: string) => void;
@@ -103,7 +108,8 @@ type Actions = {
   rsvp: (eventId: string, tierId?: string, qty?: number) => void;
   cancelRsvp: (eventId: string) => void;
   toggleInterested: (eventId: string) => void;
-  proposeEvent: (e: Omit<CEvent, "id" | "taken" | "goingIds" | "mine" | "pending">) => void;
+  proposeEvent: (e: Omit<CEvent, "id" | "taken" | "goingIds" | "mine" | "pending">) => string;
+  withdrawEvent: (id: string) => void;
   saveQuiz: (id: string, score: number, total: number) => void;
   subscribe: (planId: string) => void;
   cancelPremium: () => void;
@@ -132,7 +138,7 @@ function blank(): Data {
   const now = Date.now();
   return {
     seededAt: now, account: null, loggedIn: false, me: null, certification: "none", premiumUntil: 0, premiumPlan: "", autoRenew: false, boostUntil: 0,
-    liked: [], passed: [], likedMe: [], matches: [], likeDay: "", likeCount: 0, chats: {}, unread: {}, friends: {}, blocked: [], reports: [], hidden: [],
+    liked: [], passed: [], likedMe: [], matches: [], unmatched: [], seenLikes: [], likeDay: "", likeCount: 0, chats: {}, unread: {}, friends: {}, blocked: [], reports: [], hidden: [],
     posts: seedPosts(now), stories: seedStories(now), prayers: seedPrayers(now), events: seedEvents(now), tickets: [], interested: [], quiz: {},
     notifs: [], notifPrefs: allPrefs(), privacy: { showOnline: true, showCity: true, discoverable: true, friendRequests: true }, lang: "fr",
     filters: DEFAULT_FILTERS, referral: { code: "", filleuls: [], claimed: "" }, queue: [], ambientAt: now + 35_000, ambientIdx: 0,
@@ -191,7 +197,7 @@ export const useStore = create<Store>()(
       };
       const receive = (memberId: string, text: string, activeChat: string | null) => {
         const s = get();
-        if (s.blocked.includes(memberId)) return;
+        if (s.blocked.includes(memberId) || !s.matches.some((m) => m.memberId === memberId)) return;
         const msg: Message = { id: uid(), from: "them", text, at: Date.now() };
         const open = activeChat === memberId;
         set({
@@ -202,6 +208,13 @@ export const useStore = create<Store>()(
         if (!open) notify({ type: "message", title: byId(memberId)!.firstName, text, href: `/messages/${memberId}`, actorId: memberId });
       };
 
+      /** Efface toute trace de conversation avec un membre (Match retiré ou blocage). */
+      const forget = (s: Store, id: string) => {
+        const chats = { ...s.chats }, unread = { ...s.unread }, typing = { ...s.typing };
+        delete chats[id]; delete unread[id]; delete typing[id];
+        return { chats, unread, typing, queue: s.queue.filter((q) => q.memberId !== id), matches: s.matches.filter((m) => m.memberId !== id) };
+      };
+
       return {
         ...blank(),
         typing: {}, banner: null, toast: null, matchReveal: null,
@@ -210,7 +223,12 @@ export const useStore = create<Store>()(
         clearToast: () => set({ toast: null }),
         clearBanner: () => set({ banner: null }),
 
-        signUp: (email, provider) => set({ ...blank(), account: { email, provider, verified: provider !== "email" }, loggedIn: true }),
+        signUp: (email, provider) => {
+          // Un compte existe déjà avec cette adresse : on ne l'écrase pas.
+          if (get().account?.email.toLowerCase() === email.trim().toLowerCase()) return false;
+          set({ ...blank(), account: { email: email.trim(), provider, verified: provider !== "email" }, loggedIn: true });
+          return true;
+        },
         verifyEmail: () => set((s) => ({ account: s.account && { ...s.account, verified: true } })),
         signIn: (email) => {
           const a = get().account;
@@ -236,6 +254,7 @@ export const useStore = create<Store>()(
 
         like: (id) => {
           const s = get();
+          if (s.liked.includes(id) || s.unmatched.includes(id) || s.blocked.includes(id)) return "ok";
           const premium = s.premiumUntil > Date.now();
           const count = s.likeDay === today() ? s.likeCount : 0;
           if (!premium && count >= FREE_LIKES_PER_DAY) return "quota";
@@ -249,7 +268,8 @@ export const useStore = create<Store>()(
           return "ok";
         },
         pass: (id) => set((s) => ({ passed: [...s.passed, id] })),
-        rewind: () => set((s) => ({ passed: s.passed.slice(0, -1) })),
+        rewind: (id) => set((s) => ({ passed: id ? s.passed.filter((x) => x !== id) : s.passed.slice(0, -1) })),
+        seeLikes: () => set((s) => ({ seenLikes: s.likedMe })),
         closeMatchReveal: () => set({ matchReveal: null }),
 
         sendMessage: (memberId, text) => {
@@ -265,8 +285,12 @@ export const useStore = create<Store>()(
             ],
           });
         },
-        openChat: (memberId) => set((s) => (s.unread[memberId] ? { unread: { ...s.unread, [memberId]: 0 } } : {})),
-        unmatch: (memberId) => set((s) => ({ matches: s.matches.filter((m) => m.memberId !== memberId), passed: [...s.passed, memberId] })),
+        openChat: (memberId) => set((s) => {
+          const stale = s.notifs.some((n) => !n.read && n.type === "message" && n.actorId === memberId);
+          if (!s.unread[memberId] && !stale) return {};
+          return { unread: { ...s.unread, [memberId]: 0 }, notifs: s.notifs.map((n) => (n.type === "message" && n.actorId === memberId ? { ...n, read: true } : n)) };
+        }),
+        unmatch: (memberId) => set((s) => ({ ...forget(s, memberId), unmatched: [...new Set([...s.unmatched, memberId])] })),
 
         sendFriend: (id) => set((s) => ({ friends: { ...s.friends, [id]: "sent" }, queue: [...s.queue, { id: uid(), kind: "friendAccept", at: Date.now() + 12_000, memberId: id }] })),
         answerFriend: (id, accept) => set((s) => {
@@ -283,7 +307,7 @@ export const useStore = create<Store>()(
         block: (id) => set((s) => {
           const friends = { ...s.friends };
           delete friends[id];
-          return { blocked: [...new Set([...s.blocked, id])], friends, matches: s.matches.filter((m) => m.memberId !== id), likedMe: s.likedMe.filter((x) => x !== id) };
+          return { ...forget(s, id), blocked: [...new Set([...s.blocked, id])], friends, likedMe: s.likedMe.filter((x) => x !== id) };
         }),
         unblock: (id) => set((s) => ({ blocked: s.blocked.filter((x) => x !== id) })),
         report: (kind, targetId, reason) => set((s) => ({ reports: [...s.reports, { id: uid(), kind, targetId, reason, at: Date.now() }], hidden: kind === "membre" ? s.hidden : [...s.hidden, targetId] })),
@@ -324,16 +348,18 @@ export const useStore = create<Store>()(
         },
         support: (id) => set((s) => ({ prayers: s.prayers.map((p) => (p.id === id ? { ...p, supported: !p.supported, supports: p.supports + (p.supported ? -1 : 1) } : p)) })),
 
-        rsvp: (eventId, tierId, qty = 1) => set((s) => {
+        rsvp: (eventId, tierId, qty = 1) => {
+          const s = get();
           const e = s.events.find((x) => x.id === eventId);
-          if (!e || s.tickets.some((t) => t.eventId === eventId)) return {};
+          if (!e || s.tickets.some((t) => t.eventId === eventId)) return;
           const tier = e.tiers.find((t) => t.id === tierId);
-          return {
+          set({
             tickets: [...s.tickets, { eventId, code: "CU-" + uid().slice(0, 6).toUpperCase(), at: Date.now(), tierId: tier?.id, tierName: tier?.name, qty, paid: tier ? tierPrice(e, tier) * qty : 0 }],
             events: s.events.map((x) => (x.id === eventId ? { ...x, taken: x.taken + qty, tiers: x.tiers.map((t) => (t.id === tier?.id ? { ...t, taken: t.taken + qty } : t)) } : x)),
             interested: s.interested.filter((x) => x !== eventId),
-          };
-        }),
+          });
+          notify({ type: "evenement", title: "Place réservée", text: `${e.title} : nous vous enverrons un rappel la veille.`, href: `/evenements/${eventId}` }, true);
+        },
         cancelRsvp: (eventId) => set((s) => {
           const tk = s.tickets.find((t) => t.eventId === eventId);
           if (!tk) return {};
@@ -343,7 +369,12 @@ export const useStore = create<Store>()(
           };
         }),
         toggleInterested: (eventId) => set((s) => ({ interested: s.interested.includes(eventId) ? s.interested.filter((x) => x !== eventId) : [...s.interested, eventId] })),
-        proposeEvent: (e) => set((s) => ({ events: [{ ...e, id: uid(), taken: 0, goingIds: [], mine: true, pending: true }, ...s.events] })),
+        proposeEvent: (e) => {
+          const id = uid();
+          set((s) => ({ events: [{ ...e, id, taken: 0, goingIds: [], mine: true, pending: true }, ...s.events], queue: [...s.queue, { id: uid(), kind: "eventOk", at: Date.now() + 20_000, memberId: id }] }));
+          return id;
+        },
+        withdrawEvent: (id) => set((s) => ({ events: s.events.filter((e) => !(e.id === id && e.mine)), tickets: s.tickets.filter((t) => t.eventId !== id), interested: s.interested.filter((x) => x !== id), queue: s.queue.filter((q) => q.memberId !== id) })),
 
         saveQuiz: (id, score, total) => set((s) => {
           const prev = s.quiz[id];
@@ -383,6 +414,7 @@ export const useStore = create<Store>()(
           const s = get();
           if (!s.me) return;
           const c = pool(s.me.gender).find((m) => !s.liked.includes(m.id) && !s.likedMe.includes(m.id) && !s.passed.includes(m.id) && !s.blocked.includes(m.id) && !s.matches.some((x) => x.memberId === m.id));
+          if (!s.privacy.discoverable) return get().say("Votre profil est masqué des rencontres : aucun like possible", "info");
           if (!c) return;
           const premium = s.premiumUntil > Date.now();
           set({ likedMe: [c.id, ...s.likedMe] });
@@ -412,6 +444,13 @@ export const useStore = create<Store>()(
                 set((st) => ({ friends: { ...st.friends, [id]: "friend" } }));
                 notify({ type: "ami", title: "Demande acceptée", text: `${byId(id)!.firstName} fait maintenant partie de vos amis.`, href: `/membre/${id}`, actorId: id });
               }
+              if (q.kind === "eventOk") {
+                const ev = get().events.find((e) => e.id === id);
+                if (ev?.pending) {
+                  set((st) => ({ events: st.events.map((e) => (e.id === id ? { ...e, pending: false } : e)) }));
+                  notify({ type: "evenement", title: "Événement validé", text: `« ${ev.title} » est publié. Les membres peuvent s'inscrire.`, href: `/evenements/${id}` });
+                }
+              }
               if (q.kind === "certified") {
                 set({ certification: "certified" });
                 notify({ type: "compte", title: "Compte certifié", text: "Votre identité est vérifiée. Le badge apparaît sur votre profil.", href: "/moi" });
@@ -425,10 +464,16 @@ export const useStore = create<Store>()(
             const step = boosted ? 0 : st.ambientIdx % 4;
             const myPost = st.posts.find((p) => p.authorId === "me");
             const myPrayer = st.prayers.find((p) => p.authorId === "me");
-            if (step === 0) get().demoIncomingLike();
+            if (step === 0) { if (st.privacy.discoverable) get().demoIncomingLike(); }
             else if (step === 1 && myPost) {
-              set((x) => ({ posts: x.posts.map((p) => (p.id === myPost.id ? { ...p, reactions: { ...p.reactions, amen: (p.reactions.amen ?? 0) + 1 }, comments: p.comments.length < 3 ? [...p.comments, { id: uid(), authorId: "jeanne", text: "Amen ! Merci pour ce partage.", at: now }] : p.comments } : p)) }));
-              notify({ type: "comment", title: "Jeanne a commenté", text: "« Amen ! Merci pour ce partage. »", href: `/publication/${myPost.id}`, actorId: "jeanne" });
+              const who = ["jeanne", "marthe", "pasteur", "aimee"].map((x) => byId(x)!).find((m) => !st.blocked.includes(m.id) && !myPost.comments.some((c) => c.authorId === m.id));
+              if (who && myPost.comments.length < 3) {
+                set((x) => ({ posts: x.posts.map((p) => (p.id === myPost.id ? { ...p, reactions: { ...p.reactions, amen: (p.reactions.amen ?? 0) + 1 }, comments: [...p.comments, { id: uid(), authorId: who.id, text: "Amen ! Merci pour ce partage.", at: now }] } : p)) }));
+                notify({ type: "comment", title: `${who.firstName} a commenté`, text: "« Amen ! Merci pour ce partage. »", href: `/publication/${myPost.id}`, actorId: who.id });
+              } else {
+                set((x) => ({ posts: x.posts.map((p) => (p.id === myPost.id ? { ...p, reactions: { ...p.reactions, amen: (p.reactions.amen ?? 0) + 2 } } : p)) }));
+                notify({ type: "comment", title: "Votre publication touche", text: "2 nouveaux « Amen » sur votre publication.", href: `/publication/${myPost.id}` });
+              }
             } else if (step === 2 && myPrayer) {
               set((x) => ({ prayers: x.prayers.map((p) => (p.id === myPrayer.id ? { ...p, supports: p.supports + 3 } : p)) }));
               notify({ type: "priere", title: "On prie avec vous", text: "3 membres soutiennent votre intention.", href: "/accueil?vue=prieres" });
@@ -446,20 +491,31 @@ export const useStore = create<Store>()(
         refreshTime: () => {
           const s = get();
           const now = Date.now();
-          if (now - s.seededAt < 18 * 3600_000) return;
-          const days = Math.floor((now - s.seededAt) / 864e5) || 1;
-          const mineStories = s.stories.filter((x) => x.authorId === "me" && now - x.at < 864e5);
-          set({
-            seededAt: now,
-            stories: [...mineStories, ...seedStories(now)],
-            events: s.events.map((e) => (e.at < now + 864e5 ? { ...e, at: e.at + days * 864e5, presaleEnd: e.presaleEnd + days * 864e5 } : e)),
+          const D = 864e5;
+          // Un événement terminé est reporté de quelques jours pour rester à venir.
+          const events = s.events.map((e) => {
+            if (e.mine || e.at + e.durationH * 3600_000 > now) return e;
+            const k = Math.ceil((now - e.at) / D);
+            return { ...e, at: e.at + k * D, presaleEnd: e.alwaysDoor ? now - 3600_000 : e.presaleEnd + k * D };
           });
+          if (now - s.seededAt < 18 * 3600_000) return set({ events });
+          const mineStories = s.stories.filter((x) => x.authorId === "me" && now - x.at < D);
+          set({ events, seededAt: now, stories: [...mineStories, ...seedStories(now)] });
         },
       };
     },
     {
       name: "coeuruni-prototype-v1",
-      version: 4,
+      version: 5,
+      // Un quota de stockage dépassé (photos importées) ne doit pas bloquer l'action en cours.
+      storage: createJSONStorage(() => {
+        if (typeof window === "undefined") throw new Error("pas de stockage côté serveur");
+        return {
+          getItem: (k) => window.localStorage.getItem(k),
+          setItem: (k, v) => { try { window.localStorage.setItem(k, v); } catch { /* quota dépassé : l'état reste en mémoire */ } },
+          removeItem: (k) => window.localStorage.removeItem(k),
+        };
+      }),
       partialize: (s) => {
         const { typing, banner, toast, matchReveal, ...rest } = s;
         void typing; void banner; void toast; void matchReveal;

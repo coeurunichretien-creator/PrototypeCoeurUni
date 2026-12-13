@@ -37,7 +37,7 @@ export default function Parametres() {
     <div className="pb-10">
       <Header title="Paramètres" />
       <Section title="Compte">
-        <Row icon={<EnvelopeSimple size={20} />} title={s.account?.email} sub={s.account?.provider === "email" ? "Adresse vérifiée" : `Connecté avec ${s.account?.provider === "google" ? "Google" : "Apple"}`} />
+        <Row icon={<EnvelopeSimple size={20} />} title={s.account?.email} sub={s.account?.provider === "email" ? "Adresse vérifiée" : `Compte ${s.account?.provider === "google" ? "Google" : "Apple"}`} />
         <Row icon={<UserCircle size={20} />} title="Modifier mon profil" onClick={() => router.push("/moi/modifier")} />
         <Row icon={<Crown size={20} />} title="Abonnement" sub={premium ? "Premium actif" : "Offre gratuite"} onClick={() => router.push("/premium")} />
         <Row icon={<Globe size={20} />} title="Langue" sub={s.lang === "fr" ? "Français" : "English"} onClick={() => setSheet("lang")} />
@@ -80,7 +80,7 @@ export default function Parametres() {
           <ul className="divide-y divide-line/70">
             {s.blocked.map((id) => {
               const m = byId(id)!;
-              return <li key={id} className="flex items-center gap-3 py-3"><Portrait who={m} size={44} /><span className="flex-1 text-[16px] font-medium">{m.firstName} {m.lastName}</span><Btn size="sm" tone="line" onClick={() => { s.unblock(id); s.say(`${m.firstName} est débloqué`); }}>Débloquer</Btn></li>;
+              return <li key={id} className="flex items-center gap-3 py-3"><Portrait who={m} size={44} /><span className="flex-1 text-[16px] font-medium">{m.firstName} {m.lastName}</span><Btn size="sm" tone="line" onClick={() => { s.unblock(id); s.say(`Vous avez débloqué ${m.firstName}`); }}>Débloquer</Btn></li>;
             })}
           </ul>
         )}

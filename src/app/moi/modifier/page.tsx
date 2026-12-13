@@ -45,7 +45,7 @@ export default function ModifierProfil() {
         <MultiChips options={INTERESTS} value={me.interests} onChange={(interests) => up({ interests })} max={5} />
       </div>
       <div className="sticky bottom-0 border-t border-line/70 bg-white px-5 pb-4 pt-3 safe-b">
-        <Btn full disabled={!valid} onClick={() => { updateMe({ ...me, firstName: me.firstName.trim(), bio: me.bio.trim() }); say("Profil mis à jour"); router.back(); }}>Enregistrer les modifications</Btn>
+        <Btn full disabled={!valid} onClick={() => { updateMe({ ...me, firstName: me.firstName.trim(), bio: me.bio.trim() }); say("Profil mis à jour"); if (window.history.length > 1) router.back(); else router.replace("/moi"); }}>Enregistrer les modifications</Btn>
       </div>
     </div>
   );

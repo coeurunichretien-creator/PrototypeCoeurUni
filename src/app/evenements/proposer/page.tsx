@@ -11,28 +11,39 @@ import { cx } from "@/lib/utils";
 
 type Tier = { name: string; presale: string; door: string; seats: string };
 
+const DURATIONS = [["1", "1 heure"], ["2", "2 heures"], ["3", "3 heures"], ["4", "4 heures"], ["8", "Une journée"], ["48", "2 jours"], ["72", "3 jours"]] as const;
 const COVERS = ["/img/e/e9.jpg", "/img/e/e1.jpg", "/img/e/e4.jpg", "/img/e/e6.jpg", "/img/e/e18.jpg", "/img/e/e20.jpg"];
 
 export default function ProposerEvenement() {
   const router = useRouter();
   const me = useStore((s) => s.me)!;
   const { proposeEvent, say } = useStore.getState();
-  const [f, setF] = useState({ title: "", category: "" as EventCategory | "", date: "", time: "18:00", online: false, country: me.country, city: me.city, place: "", free: true, seats: "100", description: "", image: COVERS[0] });
+  const [f, setF] = useState({ title: "", category: "" as EventCategory | "", date: "", time: "18:00", online: false, country: me.country, city: me.city, place: "", free: true, seats: "100", duration: "3", description: "", image: COVERS[0] });
   const [tiers, setTiers] = useState<Tier[]>([{ name: "Standard", presale: "", door: "", seats: "100" }]);
   const up = (p: Partial<typeof f>) => setF((x) => ({ ...x, ...p }));
   const upTier = (i: number, p: Partial<Tier>) => setTiers((l) => l.map((t, j) => (j === i ? { ...t, ...p } : t)));
-  const num = (v: string) => v.replace(/\D/g, "");
-  const tiersOk = tiers.every((t) => t.name.trim().length >= 2 && +t.presale > 0 && +t.seats > 0 && (!t.door || +t.door >= +t.presale));
+  const num = (v: string) => v.replace(/\D/g, "").slice(0, 7);
+  const names = tiers.map((t) => t.name.trim().toLowerCase());
+  const tiersOk = tiers.every((t, i) => t.name.trim().length >= 2 && names.indexOf(names[i]) === i && +t.presale > 0 && +t.seats > 0 && (!t.door || +t.door >= +t.presale));
   const nextName = ["Standard", "VIP", "Étudiant", "Couple"].find((n) => !tiers.some((t) => t.name.trim().toLowerCase() === n.toLowerCase())) ?? "";
   const at = f.date ? new Date(`${f.date}T${f.time || "18:00"}`).getTime() : 0;
-  const valid = f.title.trim().length >= 5 && !!f.category && at > Date.now() && f.place.trim().length >= 3 && (f.online || !!f.city) && f.description.trim().length >= 20 && (f.free ? +f.seats > 0 : tiersOk);
+  const missing = [
+    f.title.trim().length < 5 && "un nom d'au moins 5 caractères",
+    !f.category && "une catégorie",
+    !(at > Date.now()) && "une date et une heure à venir",
+    f.place.trim().length < 3 && (f.online ? "la plateforme de diffusion" : "le lieu"),
+    !f.online && !f.city && "la ville",
+    (f.free ? !(+f.seats > 0) : !tiersOk) && (f.free ? "le nombre de places" : "des billets complets (nom unique, prix, places)"),
+    f.description.trim().length < 20 && "une description d'au moins 20 caractères",
+  ].filter(Boolean) as string[];
+  const valid = missing.length === 0;
   const submit = () => {
     const midnight = new Date(at);
     midnight.setHours(0, 0, 0, 0);
     const list = f.free ? [] : tiers.map((t, i) => ({ id: `t${i}`, name: t.name.trim(), presale: +t.presale, door: +t.door || +t.presale, seats: +t.seats, taken: 0 }));
-    proposeEvent({ title: f.title.trim(), category: f.category as EventCategory, image: f.image, at, durationH: 3, city: f.online ? "En ligne" : f.city, country: f.online ? "" : f.country, place: f.place.trim(), online: f.online, tiers: list, presaleEnd: midnight.getTime(), seats: f.free ? +f.seats || 100 : list.reduce((n, t) => n + t.seats, 0), organizer: `${me.firstName} ${me.lastName}`.trim(), description: f.description.trim(), program: [] });
+    const id = proposeEvent({ title: f.title.trim(), category: f.category as EventCategory, image: f.image, at, durationH: +f.duration, city: f.online ? "En ligne" : f.city, country: f.online ? "" : f.country, place: f.place.trim(), online: f.online, tiers: list, presaleEnd: midnight.getTime(), seats: f.free ? +f.seats || 100 : list.reduce((n, t) => n + t.seats, 0), organizer: me.firstName, description: f.description.trim(), program: [] });
     say("Événement envoyé pour validation");
-    router.replace("/evenements");
+    router.replace(`/evenements/${id}`);
   };
   return (
     <div className="flex min-h-full flex-col bg-white">
@@ -45,6 +56,7 @@ export default function ProposerEvenement() {
           <Field label="Date" type="date" min={new Date().toISOString().slice(0, 10)} value={f.date} onChange={(e) => up({ date: e.target.value })} />
           <Field label="Heure" type="time" value={f.time} onChange={(e) => up({ time: e.target.value })} />
         </div>
+        <Pick label="Durée" value={DURATIONS.find((d) => d[0] === f.duration)![1]} onChange={(label) => up({ duration: DURATIONS.find((d) => d[1] === label)?.[0] ?? "3" })} options={DURATIONS.map((d) => d[1])} />
         <div className="flex items-center justify-between rounded-2xl border border-line px-4 py-3"><span className="text-[15.5px] font-medium">Événement en ligne</span><Toggle label="Événement en ligne" on={f.online} onChange={(online) => up({ online })} /></div>
         {!f.online && (
           <div className="grid grid-cols-2 gap-3">
@@ -64,7 +76,7 @@ export default function ProposerEvenement() {
               {tiers.map((t, i) => (
                 <div key={i} className="space-y-3 rounded-[20px] border border-line p-3.5">
                   <div className="flex items-end gap-2">
-                    <Field label="Nom du billet" value={t.name} onChange={(e) => upTier(i, { name: e.target.value })} placeholder="Standard, VIP…" maxLength={24} className="flex-1" />
+                    <Field label="Nom du billet" value={t.name} onChange={(e) => upTier(i, { name: e.target.value })} placeholder="Standard, VIP…" maxLength={24} className="flex-1" error={names.indexOf(names[i]) !== i ? "Ce nom est déjà utilisé" : undefined} />
                     {tiers.length > 1 && <button aria-label={`Supprimer le billet ${t.name}`} onClick={() => setTiers((l) => l.filter((_, j) => j !== i))} className="mb-1 grid h-11 w-11 shrink-0 place-items-center rounded-full text-danger transition hover:bg-danger/10"><Trash size={19} /></button>}
                   </div>
                   <div className="grid grid-cols-2 gap-3">
@@ -84,12 +96,15 @@ export default function ProposerEvenement() {
           <div className="grid grid-cols-3 gap-2">
             {COVERS.map((c) => (
               // eslint-disable-next-line @next/next/no-img-element
-              <button key={c} aria-pressed={f.image === c} onClick={() => up({ image: c })} className={cx("aspect-[4/3] overflow-hidden rounded-2xl transition active:scale-95", f.image === c && "ring-[3px] ring-brand-500 ring-offset-2")}><img src={c} alt="" className="h-full w-full object-cover" /></button>
+              <button key={c} aria-label="Choisir cette image de couverture" aria-pressed={f.image === c} onClick={() => up({ image: c })} className={cx("aspect-[4/3] overflow-hidden rounded-2xl transition active:scale-95", f.image === c && "ring-[3px] ring-brand-500 ring-offset-2")}><img src={c} alt="" className="h-full w-full object-cover" /></button>
             ))}
           </div>
         </div>
       </div>
-      <div className="sticky bottom-0 border-t border-line/70 bg-white px-4 pb-4 pt-3 safe-b"><Btn full disabled={!valid} onClick={submit}>Envoyer pour validation</Btn></div>
+      <div className="sticky bottom-0 border-t border-line/70 bg-white px-4 pb-4 pt-3 safe-b">
+        {!valid && <p className="mb-2 text-[13px] leading-snug text-muted">Il manque {missing[0]}{missing.length > 1 && ` et ${missing.length - 1} autre${missing.length > 2 ? "s" : ""} information${missing.length > 2 ? "s" : ""}`}.</p>}
+        <Btn full disabled={!valid} onClick={submit}>Envoyer pour validation</Btn>
+      </div>
     </div>
   );
 }

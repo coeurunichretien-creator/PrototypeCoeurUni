@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState } from "react";
 import { MultiChips } from "@/components/profile";
 import { AvatarArt, Btn, Certified, Empty, IconBtn, Pick, Sheet, Toggle } from "@/components/ui";
-import { CONFESSIONS, COUNTRIES, FREE_LIKES_PER_DAY, INTENTS, Member, PRACTICES } from "@/lib/data";
+import { CONFESSIONS, COUNTRIES, FREE_LIKES_PER_DAY, INTENTS, Member, PRACTICES, confessionOf } from "@/lib/data";
 import { DEFAULT_FILTERS, Filters, Me, isBoosted, isPremium, likesLeft, pool, useStore } from "@/lib/store";
 import { applyFilters, commonPoints } from "@/lib/match";
 import { cx } from "@/lib/utils";
@@ -35,7 +35,7 @@ function ProfileCard({ m, me, style, onInfo, stamp }: { m: Member; me: Me; style
         </div>
         <p className="mt-2 flex items-center gap-1.5 text-[15px] text-white/85"><MapPin size={16} weight="fill" />{m.city}, {m.country}<span className="mx-1 h-1 w-1 rounded-full bg-white/50" />{m.job}</p>
         <div className="mt-3 flex flex-wrap gap-1.5">
-          <span className="rounded-full bg-white/20 px-3 py-1 text-[13px] font-medium backdrop-blur">{m.confession}</span>
+          <span className="rounded-full bg-white/20 px-3 py-1 text-[13px] font-medium backdrop-blur">{confessionOf(m)}</span>
           <span className="rounded-full bg-white/20 px-3 py-1 text-[13px] font-medium backdrop-blur">{m.intent}</span>
         </div>
         {common.length > 0 && <p className="mt-3 flex items-center gap-1.5 text-[13.5px] text-white/90"><Sparkle size={15} weight="fill" className="shrink-0 text-brand-200" /><span className="truncate">{common.join(", ")}</span></p>}
@@ -76,7 +76,7 @@ function FilterSheet({ open, onClose }: { open: boolean; onClose: () => void }) 
           <div className="mt-3 space-y-3.5">
             <div className="flex items-center justify-between gap-3"><span className="text-[15px]">Comptes certifiés uniquement</span><Toggle label="Comptes certifiés uniquement" on={premium && f.certifiedOnly} onChange={(v) => lock(() => up({ certifiedOnly: v }))} /></div>
             <div className="flex items-center justify-between gap-3"><span className="text-[15px]">En ligne en ce moment</span><Toggle label="En ligne en ce moment" on={premium && f.onlineOnly} onChange={(v) => lock(() => up({ onlineOnly: v }))} /></div>
-            <button onClick={() => lock(() => up({ practice: f.practice ? "" : PRACTICES[0] }))} className="flex w-full items-center justify-between gap-3 text-left"><span className="text-[15px]">Pratique chaque semaine</span><span className={cx("relative h-[30px] w-[52px] shrink-0 rounded-full transition-colors", premium && f.practice ? "bg-brand-500" : "bg-line")}><span className={cx("absolute top-[3px] h-6 w-6 rounded-full bg-white shadow transition-all", premium && f.practice ? "left-[25px]" : "left-[3px]")} /></span></button>
+            <div className="flex items-center justify-between gap-3"><span className="text-[15px]">Pratique chaque semaine</span><Toggle label="Pratique chaque semaine" on={premium && !!f.practice} onChange={(v) => lock(() => up({ practice: v ? PRACTICES[0] : "" }))} /></div>
           </div>
           {!premium && <p className="mt-3 text-[13px] text-gold-700">Touchez un filtre pour découvrir Premium.</p>}
         </div>
@@ -101,11 +101,12 @@ export default function Rencontres() {
   const [dx, setDx] = useState(0);
   const [exit, setExit] = useState<0 | 1 | -1>(0);
   const start = useRef<number | null>(null);
+  const [lastPassed, setLastPassed] = useState("");
 
   const deck = useMemo(() => {
-    const seen = new Set([...s.liked, ...s.passed, ...s.blocked, ...s.matches.map((m) => m.memberId)]);
+    const seen = new Set([...s.liked, ...s.passed, ...s.blocked, ...s.unmatched, ...s.matches.map((m) => m.memberId)]);
     return applyFilters(pool(me.gender).filter((m) => !seen.has(m.id)), s.filters, premium);
-  }, [s.liked, s.passed, s.blocked, s.matches, s.filters, me.gender, premium]);
+  }, [s.liked, s.passed, s.blocked, s.unmatched, s.matches, s.filters, me.gender, premium]);
   const top = deck[0];
   const active = Object.entries(s.filters).filter(([k, v]) => v !== DEFAULT_FILTERS[k as keyof Filters] && (premium || !["certifiedOnly", "onlineOnly", "practice"].includes(k))).length;
 
@@ -114,7 +115,7 @@ export default function Rencontres() {
     if (dir === 1 && left <= 0) { setDx(0); return setQuota(true); }
     setExit(dir);
     setTimeout(() => {
-      if (dir === 1) s.like(top.id); else s.pass(top.id);
+      if (dir === 1) { s.like(top.id); setLastPassed(""); } else { s.pass(top.id); setLastPassed(top.id); }
       setExit(0);
       setDx(0);
     }, 260);
@@ -156,19 +157,19 @@ export default function Rencontres() {
       </div>
 
       <div className="flex shrink-0 items-center justify-center gap-4 px-4 pb-3 pt-3.5">
-        <button aria-label="Revenir au profil précédent" disabled={!s.passed.length} onClick={() => s.rewind()} className="grid h-12 w-12 place-items-center rounded-full bg-white text-muted shadow-soft transition active:scale-90 disabled:opacity-40"><ArrowCounterClockwise size={21} weight="bold" /></button>
+        <button aria-label="Revoir le dernier profil passé" disabled={!lastPassed || !s.passed.includes(lastPassed)} onClick={() => { s.rewind(lastPassed); setLastPassed(""); }} className="grid h-12 w-12 place-items-center rounded-full bg-white text-muted shadow-soft transition active:scale-90 disabled:opacity-40"><ArrowCounterClockwise size={21} weight="bold" /></button>
         <button aria-label="Passer" disabled={!top} onClick={() => decide(-1)} className="grid h-[66px] w-[66px] place-items-center rounded-full bg-white text-ink shadow-float transition active:scale-90 disabled:opacity-40"><X size={30} weight="bold" /></button>
         <button aria-label="J'aime" disabled={!top} onClick={() => decide(1)} className="grid h-[66px] w-[66px] place-items-center rounded-full bg-brand-500 text-white shadow-[0_14px_28px_-10px_rgb(128_85_199/0.9)] transition active:scale-90 disabled:opacity-40"><Heart size={31} weight="fill" /></button>
         <Link href="/boost" aria-label="Boost Match" className={cx("grid h-12 w-12 place-items-center rounded-full shadow-soft transition active:scale-90", boosted ? "bg-brand-500 text-white" : "bg-white text-brand-600")}><Lightning size={22} weight="fill" /></Link>
       </div>
       <p className="shrink-0 pb-2.5 text-center text-[13px] text-muted">
-        {boosted ? "Boost actif : votre profil est mis en avant" : premium ? "Likes illimités avec Premium" : `${Math.max(0, left as number)} likes restants aujourd'hui sur ${FREE_LIKES_PER_DAY}`}
+        {premium ? "Likes illimités avec Premium" : `${Math.max(0, left as number)} ${left === 1 ? "like restant" : "likes restants"} aujourd'hui sur ${FREE_LIKES_PER_DAY}`}{boosted && ", Boost actif"}
       </p>
 
       <FilterSheet open={filters} onClose={() => setFilters(false)} />
       <Sheet open={quota} onClose={() => setQuota(false)} title="Vos likes du jour sont utilisés">
         <p className="text-[15.5px] leading-relaxed text-muted">L'offre gratuite comprend {FREE_LIKES_PER_DAY} likes par jour. Ils reviennent demain matin, et vos Matchs et conversations restent ouverts.</p>
-        <Link href="/premium"><Btn full tone="gold" className="mt-5"><Crown size={20} weight="fill" />Likes illimités avec Premium</Btn></Link>
+        <Btn href="/premium" full tone="gold" className="mt-5"><Crown size={20} weight="fill" />Likes illimités avec Premium</Btn>
         <Btn full tone="ghost" className="mt-2" onClick={() => setQuota(false)}>Revenir demain</Btn>
       </Sheet>
     </div>

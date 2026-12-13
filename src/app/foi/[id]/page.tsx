@@ -4,6 +4,7 @@ import { ArrowLeft, Lightbulb, ShareFat } from "@phosphor-icons/react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { shareLink } from "@/components/shared";
+import { Missing } from "@/components/ui";
 import { FICHES, FICHE_LABEL } from "@/lib/data";
 import { useStore } from "@/lib/store";
 
@@ -12,7 +13,7 @@ export default function Fiche() {
   const router = useRouter();
   const say = useStore((s) => s.say);
   const f = FICHES.find((x) => x.id === id);
-  if (!f) return null;
+  if (!f) return <Missing title="Fiche introuvable" text="Ce contenu n'existe pas ou a été déplacé." />;
   const more = FICHES.filter((x) => x.type === f.type && x.id !== f.id);
   return (
     <div className="min-h-full bg-white">
@@ -21,7 +22,7 @@ export default function Fiche() {
         <img src={f.image} alt="" className="h-full w-full object-cover opacity-85" />
         <div className="absolute inset-0 bg-gradient-to-t from-brand-900 via-brand-900/20 to-brand-900/40" />
         <div className="absolute inset-x-3 top-3 flex justify-between">
-          <button aria-label="Retour" onClick={() => router.back()} className="grid h-10 w-10 place-items-center rounded-full bg-white/20 text-white backdrop-blur"><ArrowLeft size={21} /></button>
+          <button aria-label="Retour" onClick={() => (window.history.length > 1 ? router.back() : router.replace("/accueil?vue=foi"))} className="grid h-10 w-10 place-items-center rounded-full bg-white/20 text-white backdrop-blur"><ArrowLeft size={21} /></button>
           <button aria-label="Partager" onClick={() => shareLink(`${f.title}, ${f.ref}`, say)} className="grid h-10 w-10 place-items-center rounded-full bg-white/20 text-white backdrop-blur"><ShareFat size={20} /></button>
         </div>
         <div className="absolute inset-x-6 bottom-9 text-white">

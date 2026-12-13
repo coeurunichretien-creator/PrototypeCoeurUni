@@ -3,7 +3,7 @@
 import { CheckCircle, X, XCircle } from "@phosphor-icons/react";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
-import { Btn, IconBtn } from "@/components/ui";
+import { Btn, IconBtn, Missing } from "@/components/ui";
 import { QUIZZES } from "@/lib/data";
 import { useStore } from "@/lib/store";
 import { cx } from "@/lib/utils";
@@ -17,7 +17,9 @@ export default function QuizPlay() {
   const [picked, setPicked] = useState<number | null>(null);
   const [score, setScore] = useState(0);
   const [done, setDone] = useState(false);
-  if (!quiz) return null;
+  // Les réponses sont mélangées à chaque partie : la bonne n'est pas toujours à la même place.
+  const [order] = useState(() => (quiz?.questions ?? []).map((x) => x.options.map((_, k) => k).sort(() => Math.random() - 0.5)));
+  if (!quiz) return <Missing title="Quiz introuvable" text="Ce quiz n'existe pas ou a été retiré." />;
   const q = quiz.questions[i];
   const total = quiz.questions.length;
 
@@ -26,7 +28,7 @@ export default function QuizPlay() {
     return (
       <div className="flex min-h-full flex-col items-center justify-center bg-white px-7 text-center">
         <div className="relative grid h-40 w-40 place-items-center">
-          <svg viewBox="0 0 100 100" className="absolute inset-0 -rotate-90"><circle cx="50" cy="50" r="44" fill="none" stroke="#eee6fa" strokeWidth="9" /><circle cx="50" cy="50" r="44" fill="none" stroke="#8055c7" strokeWidth="9" strokeLinecap="round" strokeDasharray={`${(score / total) * 276.5} 276.5`} /></svg>
+          <svg viewBox="0 0 100 100" className="absolute inset-0 -rotate-90"><circle cx="50" cy="50" r="44" fill="none" stroke="#eee6fa" strokeWidth="9" />{score > 0 && <circle cx="50" cy="50" r="44" fill="none" stroke="#8055c7" strokeWidth="9" strokeLinecap="round" strokeDasharray={`${(score / total) * 276.5} 276.5`} />}</svg>
           <span className="font-display text-[44px] font-semibold text-brand-800">{score}<span className="text-[22px] text-faint">/{total}</span></span>
         </div>
         <h1 className="mt-6 font-display text-[26px] font-semibold">{quiz.title}</h1>
@@ -42,7 +44,7 @@ export default function QuizPlay() {
   return (
     <div className="flex min-h-full flex-col bg-white">
       <div className="sticky top-0 z-10 flex h-14 items-center gap-3 bg-white px-2">
-        <IconBtn label="Quitter le quiz" onClick={() => router.back()}><X size={22} /></IconBtn>
+        <IconBtn label="Quitter le quiz" onClick={() => (window.history.length > 1 ? router.back() : router.replace("/quiz"))}><X size={22} /></IconBtn>
         <div className="h-2 flex-1 overflow-hidden rounded-full bg-brand-100"><div className="h-full rounded-full bg-brand-500 transition-all duration-300" style={{ width: `${((i + (picked !== null ? 1 : 0)) / total) * 100}%` }} /></div>
         <span className="pr-3 text-[14px] font-semibold tabular-nums text-muted">{i + 1}/{total}</span>
       </div>
@@ -50,7 +52,8 @@ export default function QuizPlay() {
         <p className="text-[14px] font-medium text-brand-600">{quiz.level}</p>
         <h1 className="mt-2 font-display text-[24px] font-semibold leading-[1.2]">{q.q}</h1>
         <div className="mt-6 space-y-2.5">
-          {q.options.map((o, k) => {
+          {order[i].map((k) => {
+            const o = q.options[k];
             const right = picked !== null && k === q.answer;
             const wrong = picked === k && k !== q.answer;
             return (

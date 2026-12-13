@@ -78,6 +78,11 @@ export const MEMBERS: Member[] = [
   { id: "pasteur", firstName: "Pasteur Jean", lastName: "Adjovi", gender: "homme", age: 52, country: "Togo", city: "Lomé", avatar: 6, certified: true, confession: "Évangélique", practice: "Chaque semaine à l'église", church: "Assemblée Béthel de Lomé", intent: "", timeline: "", job: "Pasteur", bio: "Trente ans de ministère, dont vingt à accompagner des couples vers le mariage.", verse: "2 Timothée 4, 7", interests: ["Lecture biblique", "Jeunesse"] },
 ];
 
+/** Libellé de confession accordé au genre (« Protestant » pour un homme). */
+export const confessionOf = (m: { confession: string; gender: Gender }) => (m.gender === "homme" && m.confession === "Protestante" ? "Protestant" : m.confession);
+/** Terminaison féminine pour accorder un participe au genre d'un membre. */
+export const fem = (m: { gender: Gender } | null | undefined) => (m?.gender === "femme" ? "e" : "");
+
 export const byId = (id: string) => MEMBERS.find((m) => m.id === id);
 export const COMMUNITY_ONLY = ["marthe", "jeanne", "aimee", "pasteur"];
 
@@ -167,6 +172,8 @@ export type CEvent = {
   tiers: TicketTier[];
   /** Fin de la prévente : après cette date, le tarif jour J s'applique. */
   presaleEnd: number;
+  /** Événement de démonstration toujours au tarif jour J. */
+  alwaysDoor?: boolean;
   organizer: string; organizerId?: string; description: string; program: string[]; goingIds: string[];
   mine?: boolean; pending?: boolean;
 };
@@ -197,7 +204,7 @@ export function seedEvents(now: number): CEvent[] {
     { id: "e5", title: "Retraite des fiancés", category: "Retraite", image: "/img/e/e11.jpg", at: day(12, 8), durationH: 48, city: "Saly", country: "Sénégal", place: "Centre spirituel Keur Moussa", tiers: [tk("Chambre partagée", 25000, 25000, 28, 24, "Deux nuits et repas compris"), tk("Chambre individuelle", 40000, 40000, 12, 7, "Deux nuits et repas compris")], organizer: "Pastorale familiale de Dakar",
       description: "Deux jours pour les couples qui se préparent au mariage : dialogue, gestion du budget, belle-famille, prière à deux. Hébergement et repas compris.",
       program: ["Samedi — Se connaître, se parler", "Samedi soir — Veillée des fiancés", "Dimanche — Construire un projet de vie", "Dimanche 15h — Messe d'envoi"], goingIds: ["josue"] },
-    { id: "e6", title: "Concert gospel de fin d'année", category: "Louange", image: "/img/e/e8.jpg", at: tonight, presaleEnd: now - H, durationH: 3, city: "Kinshasa", country: "RD Congo", place: "Salle Showbuzz, Gombe", tiers: [tk("Standard", 5000, 7000, 1100, 830, "Placement libre"), tk("VIP", 12000, 15000, 300, 230, "Places assises numérotées"), tk("Carré Or", 20000, 25000, 100, 40, "Premiers rangs et rencontre avec les artistes")], organizer: "Gospel Kin",
+    { id: "e6", title: "Concert gospel de fin d'année", category: "Louange", image: "/img/e/e8.jpg", at: tonight, presaleEnd: now - H, alwaysDoor: true, durationH: 3, city: "Kinshasa", country: "RD Congo", place: "Salle Showbuzz, Gombe", tiers: [tk("Standard", 5000, 7000, 1100, 830, "Placement libre"), tk("VIP", 12000, 15000, 300, 230, "Places assises numérotées"), tk("Carré Or", 20000, 25000, 100, 40, "Premiers rangs et rencontre avec les artistes")], organizer: "Gospel Kin",
       description: "Les grandes voix du gospel kinois réunies pour une soirée. Une partie des recettes finance la scolarité d'enfants de Kimbanseke.",
       program: ["Ouverture des portes une heure avant", "Première partie : chorales des jeunes", "Concert", "Final commun"], goingIds: ["ruth", "aimee"] },
     { id: "e7", title: "Camp des jeunes : « Lève-toi »", category: "Jeunesse", image: "/img/e/e6.jpg", at: day(15, 8), durationH: 72, city: "Kpalimé", country: "Togo", place: "Centre d'accueil du Mont Kloto", tiers: [tk("Sans transport", 15000, 18000, 120, 90, "Hébergement et repas"), tk("Avec transport", 20000, 23000, 80, 58, "Hébergement, repas et car depuis Lomé")], organizer: "Assemblée Béthel de Lomé", organizerId: "pasteur",
@@ -233,7 +240,11 @@ export const THOUGHTS = [
   { ref: "Jérémie 29, 11", verse: "Car je connais les projets que j'ai formés sur vous, dit l'Éternel, projets de paix et non de malheur, afin de vous donner un avenir et de l'espérance.", text: "Cette promesse a été écrite à un peuple en exil, pour soixante-dix ans. L'espérance biblique sait attendre.", by: "Méditation du jour" },
 ];
 
-export const todayThought = () => THOUGHTS[Math.floor(Date.now() / 864e5) % THOUGHTS.length];
+/** Numéro du jour, compté à minuit heure locale. */
+const dayIndex = () => Math.floor((Date.now() - new Date().getTimezoneOffset() * 60_000) / 864e5);
+export const todayThought = () => THOUGHTS[dayIndex() % THOUGHTS.length];
+/** Les pensées des jours précédents, de la plus récente à la plus ancienne. */
+export const pastThoughts = (n = 3) => Array.from({ length: n }, (_, k) => THOUGHTS[(((dayIndex() - 1 - k) % THOUGHTS.length) + THOUGHTS.length) % THOUGHTS.length]);
 
 export type FicheType = "miracle" | "personnage" | "saint";
 export type Fiche = { id: string; type: FicheType; title: string; ref: string; image: string; summary: string; body: string[]; lesson: string };
@@ -299,7 +310,7 @@ export const QUIZZES: Quiz[] = [
     { q: "Quelle prière Jésus enseigne-t-il à ses disciples ?", options: ["Le Magnificat", "Le Notre Père", "Le Psaume 23", "Le Credo"], answer: 1, why: "Le Notre Père se trouve en Matthieu 6, 9-13 et Luc 11, 2-4." },
   ] },
   { id: "q2", title: "Couples de la Bible", level: "Intermédiaire", theme: "Amour et mariage", questions: [
-    { q: "Qui Jacob a-t-il servi quatorze ans pour épouser ?", options: ["Léa", "Rachel", "Rébecca", "Dina"], answer: 1, why: "Jacob sert Laban sept ans pour Rachel, reçoit d'abord Léa, puis sert sept autres années (Genèse 29)." },
+    { q: "Pour épouser qui Jacob a-t-il travaillé quatorze ans ?", options: ["Léa", "Rachel", "Rébecca", "Dina"], answer: 1, why: "Jacob sert Laban sept ans pour Rachel, reçoit d'abord Léa, puis sert sept autres années (Genèse 29)." },
     { q: "Qui est l'époux de Ruth ?", options: ["Élimélec", "Boaz", "Obed", "Isaï"], answer: 1, why: "Boaz, parent de Noémi, épouse Ruth. Leur fils Obed est le grand-père de David (Ruth 4)." },
     { q: "Quel couple a accueilli Paul à Corinthe et travaillait avec lui à faire des tentes ?", options: ["Ananias et Saphira", "Aquilas et Priscille", "Zacharie et Élisabeth", "Joseph et Marie"], answer: 1, why: "Aquilas et Priscille, faiseurs de tentes comme Paul (Actes 18, 2-3)." },
     { q: "Dans quelle lettre lit-on : « Maris, aimez vos femmes, comme Christ a aimé l'Église » ?", options: ["Romains", "Éphésiens", "Galates", "Jacques"], answer: 1, why: "Éphésiens 5, 25. Paul y compare l'amour conjugal à celui du Christ pour l'Église." },
@@ -351,7 +362,7 @@ export const REFERRAL_GOAL = 3;
 // Réponses automatiques simulées dans la messagerie
 export const AUTO_REPLIES = [
   "Merci pour ton message, ça me touche 😊 Tu fréquentes quelle église ?",
-  "Amen ! Et toi, qu'est-ce qui t'a amené sur CoeurUni ?",
+  "Amen ! Et toi, qu'est-ce qui t'a fait venir sur CoeurUni ?",
   "Je me disais la même chose. Tu as grandi dans la foi ou tu l'as découverte plus tard ?",
   "Haha, bien vu. Tu es plutôt louange du matin ou prière du soir ?",
   "C'est beau ce que tu dis. Ma famille compte beaucoup pour moi aussi.",

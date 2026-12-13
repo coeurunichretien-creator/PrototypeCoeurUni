@@ -41,7 +41,7 @@ export default function Notifications() {
     <div className="min-h-full bg-white">
       <Header title="Notifications" right={<>
         {unread && <IconBtn label="Tout marquer comme lu" onClick={readAll}><Checks size={22} /></IconBtn>}
-        <Link href="/parametres?section=notifications"><IconBtn label="Régler mes notifications"><Gear size={22} /></IconBtn></Link>
+        <IconBtn href="/parametres?section=notifications" label="Régler mes notifications"><Gear size={22} /></IconBtn>
       </>} />
       {notifs.length === 0 ? (
         <Empty icon={<BellSimple size={30} weight="duotone" />} title="Rien de nouveau" text="Likes, Matchs, messages et demandes d'ami apparaîtront ici." />
