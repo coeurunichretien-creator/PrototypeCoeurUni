@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, BookmarkSimple, CalendarPlus, Clock, MapPin, Minus, Plus, ShareFat, Ticket, UsersThree, VideoCamera } from "@phosphor-icons/react";
+import { ArrowLeft, BookmarkSimple, CalendarPlus, Clock, MapPin, MapTrifold, Minus, NavigationArrow, Plus, ShareFat, Ticket, UsersThree, VideoCamera } from "@phosphor-icons/react";
 import { useParams, useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { DateBlock, FriendsGoing, TicketCode, seatsLabel } from "@/components/events";
@@ -92,6 +92,16 @@ export default function EventDetail() {
     say("Votre place est réservée");
     setShowTicket(true);
   };
+  // Lien vers l'application de cartes : Plans sur iPhone, Google Maps ailleurs.
+  const maps = (() => {
+    const q = encodeURIComponent(`${e.place}, ${e.city}, ${e.country}`);
+    const apple = typeof navigator !== "undefined" && /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent) && "ontouchend" in document;
+    return {
+      view: apple ? `https://maps.apple.com/?q=${q}` : `https://www.google.com/maps/search/?api=1&query=${q}`,
+      route: apple ? `https://maps.apple.com/?daddr=${q}` : `https://www.google.com/maps/dir/?api=1&destination=${q}`,
+      embed: `https://maps.google.com/maps?q=${q}&z=15&output=embed`,
+    };
+  })();
   const duration = e.durationH >= 24 ? `${Math.round(e.durationH / 24)} jours` : `${e.durationH} h`;
 
   return (
@@ -119,7 +129,11 @@ export default function EventDetail() {
 
         <ul className="mt-5 space-y-3.5">
           <li className="flex items-center gap-3 text-[15.5px]"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand-50 text-brand-600"><Clock size={19} /></span><span><span className="block font-medium first-letter:uppercase">{d.full}</span><span className="block text-[14px] text-muted">À partir de {d.time}, durée {duration}</span></span></li>
-          <li className="flex items-center gap-3 text-[15.5px]"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand-50 text-brand-600">{e.online ? <VideoCamera size={19} /> : <MapPin size={19} />}</span><span><span className="block font-medium">{e.place}</span><span className="block text-[14px] text-muted">{e.online ? "Le lien vous est envoyé après inscription" : `${e.city}, ${e.country}`}</span></span></li>
+          <li className="flex items-center gap-3 text-[15.5px]">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand-50 text-brand-600">{e.online ? <VideoCamera size={19} /> : <MapPin size={19} />}</span>
+            <span className="min-w-0 flex-1"><span className="block font-medium">{e.place}</span><span className="block text-[14px] text-muted">{e.online ? "Le lien vous est envoyé après inscription" : `${e.city}, ${e.country}`}</span></span>
+            {!e.online && <a href={maps.route} target="_blank" rel="noreferrer" className="flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-brand-50 px-3.5 text-[14px] font-semibold text-brand-700 transition active:scale-95"><NavigationArrow size={17} weight="fill" />Itinéraire</a>}
+          </li>
           <li className="flex items-center gap-3 text-[15.5px]"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand-50 text-brand-600"><UsersThree size={19} /></span><span><span className="block font-medium">{e.taken} participants</span><span className={cx("block text-[14px]", seats.warn ? "font-semibold text-danger" : "text-muted")}>{seats.text}</span></span></li>
         </ul>
 
@@ -189,6 +203,17 @@ export default function EventDetail() {
           <span className="min-w-0 flex-1"><span className="block truncate text-[15.5px] font-semibold">{e.organizer}</span><span className="block text-[13.5px] text-muted">{e.mine ? "Proposé par vous" : "Organisateur vérifié par CoeurUni"}</span></span>
         </div>
         {e.goingIds.length > 0 && <div className="mt-5"><FriendsGoing e={e} /></div>}
+        {!e.online && (
+          <>
+          <h2 className="mt-7 font-display text-[18px] font-semibold">Accès</h2>
+          <p className="mt-1 text-[14.5px] text-muted">{e.place}, {e.city}, {e.country}</p>
+          <a href={maps.view} target="_blank" rel="noreferrer" aria-label={`Voir ${e.place} sur la carte`} className="group relative mt-3 block h-[180px] overflow-hidden rounded-[20px] bg-brand-50 ring-1 ring-line">
+            {/* Aperçu de la carte ; toucher ouvre l'application de cartes du téléphone. */}
+            <iframe title={`Carte : ${e.place}`} src={maps.embed} loading="lazy" tabIndex={-1} className="pointer-events-none h-full w-full border-0" />
+            <span className="absolute bottom-2.5 right-2.5 flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-[13.5px] font-semibold text-brand-700 shadow-soft transition group-active:scale-95"><MapTrifold size={16} weight="fill" />Ouvrir dans Maps</span>
+          </a>
+          </>
+        )}
       </div>
 
       <div className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-4 border-t border-line/70 bg-white px-5 pb-4 pt-3 safe-b">
