@@ -1,14 +1,14 @@
 "use client";
 
-import { ArrowLeft, BookmarkSimple, CalendarPlus, Clock, MapPin, MapTrifold, Minus, NavigationArrow, Plus, ShareFat, Ticket, UsersThree, VideoCamera } from "@phosphor-icons/react";
+import { ArrowLeft, BookmarkSimple, CalendarPlus, Clock, Info, MapPin, MapTrifold, MegaphoneSimple, Minus, NavigationArrow, Plus, ShareFat, Ticket, UsersThree, VideoCamera } from "@phosphor-icons/react";
 import { useParams, useRouter } from "next/navigation";
 import { useRef, useState } from "react";
-import { DateBlock, FriendsGoing, TicketCode, seatsLabel } from "@/components/events";
+import { DateBlock, FeaturedBadge, FriendsGoing, TicketCode, seatsLabel } from "@/components/events";
 import { seatCode, ticketImage } from "@/lib/ticket";
 import { PaySheet, shareLink } from "@/components/shared";
 import { Btn, Missing, Portrait, Sheet } from "@/components/ui";
-import { byId } from "@/lib/data";
-import { fromPrice, hasEnded, hasPresale, isDoorPrice, tierLeft, tierPrice } from "@/lib/events";
+import { FEATURE_PLANS, SERVICE_FEE, byId } from "@/lib/data";
+import { fromPrice, hasEnded, hasPresale, isDoorPrice, isFeatured, serviceFee, tierLeft, tierPrice } from "@/lib/events";
 import { useStore } from "@/lib/store";
 import { cx, eventDate, fcfa } from "@/lib/utils";
 
@@ -19,7 +19,7 @@ export default function EventDetail() {
   const ticket = useStore((s) => s.tickets.find((t) => t.eventId === id));
   const saved = useStore((s) => s.interested.includes(id));
   const me = useStore((s) => s.me);
-  const { rsvp, cancelRsvp, toggleInterested, withdrawEvent, say } = useStore.getState();
+  const { rsvp, cancelRsvp, toggleInterested, withdrawEvent, featureEvent, say } = useStore.getState();
   const [pay, setPay] = useState(false);
   const [showTicket, setShowTicket] = useState(false);
   const [cancel, setCancel] = useState(false);
@@ -29,6 +29,10 @@ export default function EventDetail() {
   const [withdraw, setWithdraw] = useState(false);
   const [seat, setSeat] = useState(0);
   const [sharing, setSharing] = useState(false);
+  const [promote, setPromote] = useState(false);
+  const [promoteDays, setPromoteDays] = useState(FEATURE_PLANS[1].days);
+  const [promotePay, setPromotePay] = useState(false);
+  const [feeInfo, setFeeInfo] = useState(false);
   const rail = useRef<HTMLDivElement>(null);
   if (!e) return <Missing title="Événement introuvable" text="Il a peut-être été retiré par son organisateur." />;
   const d = eventDate(e.at);
@@ -41,8 +45,13 @@ export default function EventDetail() {
   const maxQty = tier ? Math.min(6, tierLeft(tier)) : 1;
   const count = Math.min(qty, maxQty);
   const total = tier ? tierPrice(e, tier) * count : 0;
+  const fee = tier ? serviceFee(tierPrice(e, tier)) * count : 0;
+  const featured = isFeatured(e);
+  const plan = FEATURE_PLANS.find((p) => p.days === promoteDays) ?? FEATURE_PLANS[1];
+  const dayMonth = (t: number) => new Date(t).toLocaleDateString("fr-FR", { day: "numeric", month: "long" });
   const ended = hasEnded(e);
   const canBook = !e.pending && !ticket && !seats.full && !ended;
+  const canPromote = !!e.mine && !e.pending && !ended;
   const back = () => (window.history.length > 1 ? router.back() : router.replace("/evenements"));
   const toAgenda = () => {
     const stamp = (t: number) => new Date(t).toISOString().replace(/[-:]|\.\d{3}/g, "");
@@ -122,7 +131,7 @@ export default function EventDetail() {
         <div className="flex gap-4">
           <DateBlock at={e.at} tone="brand" />
           <div className="min-w-0 flex-1">
-            <span className="text-[13.5px] font-semibold text-brand-600">{e.category}{e.pending && ", en attente de validation"}</span>
+            <span className="flex flex-wrap items-center gap-2 text-[13.5px] font-semibold text-brand-600">{e.category}{e.pending && ", en attente de validation"}{featured && <FeaturedBadge className="px-2 py-0.5" />}</span>
             <h1 className="mt-0.5 font-display text-[24px] font-semibold leading-[1.15]">{e.title}</h1>
           </div>
         </div>
@@ -136,6 +145,20 @@ export default function EventDetail() {
           </li>
           <li className="flex items-center gap-3 text-[15.5px]"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand-50 text-brand-600"><UsersThree size={19} /></span><span><span className="block font-medium">{e.taken} participants</span><span className={cx("block text-[14px]", seats.warn ? "font-semibold text-danger" : "text-muted")}>{seats.text}</span></span></li>
         </ul>
+
+        {canPromote && (
+          <div className="mt-5 rounded-[20px] bg-brand-50 p-4">
+            <div className="flex items-start gap-3">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white text-brand-600"><MegaphoneSimple size={20} weight="fill" /></span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[15.5px] font-semibold text-brand-800">{featured ? `À la une jusqu'au ${dayMonth(e.featuredUntil!)}` : "Faites connaître votre événement"}</span>
+                <span className="mt-0.5 block text-[14px] leading-snug text-ink/70">{featured ? "Il apparaît en tête des événements et sur l'accueil des membres." : "Mettez-le à la une : il passe en tête des événements et sur l'accueil des membres."}</span>
+              </span>
+            </div>
+            <Btn full tone={featured ? "line" : undefined} className="mt-3" onClick={() => setPromote(true)}>{featured ? "Prolonger la mise à la une" : "Mettre à la une"}</Btn>
+          </div>
+        )}
+        {e.mine && e.pending && <p className="mt-5 rounded-[20px] bg-mist p-4 text-[14px] leading-snug text-muted">Une fois votre événement validé, vous pourrez le mettre à la une pour qu'il soit vu par plus de membres.</p>}
 
         {ticket && (
           <button onClick={() => setShowTicket(true)} className="mt-5 flex w-full items-center gap-3 rounded-[20px] bg-ok-50 p-4 text-left transition active:scale-[0.99]">
@@ -225,7 +248,25 @@ export default function EventDetail() {
           : <Btn className="flex-1" onClick={book}>{paid ? "Choisir mon billet" : "Je participe"}</Btn>}
       </div>
 
-      <PaySheet open={pay} onClose={() => { setPay(false); if (useStore.getState().tickets.some((t) => t.eventId === e.id)) setShowTicket(true); }} label={tier ? `${count} billet${count > 1 ? "s" : ""} ${tier.name}` : e.title} amount={total} onPaid={() => rsvp(e.id, tier?.id, count)} />
+      <PaySheet open={pay} onClose={() => { setPay(false); if (useStore.getState().tickets.some((t) => t.eventId === e.id)) setShowTicket(true); }} label={tier ? `${count} billet${count > 1 ? "s" : ""} ${tier.name}` : e.title} amount={total + fee} onPaid={() => rsvp(e.id, tier?.id, count)} />
+      <Sheet open={promote} onClose={() => setPromote(false)} title={featured ? "Prolonger la mise à la une" : "Mettre à la une"}>
+        <p className="text-[14.5px] leading-snug text-muted">Votre événement passe en tête de la liste des événements et s'affiche sur l'accueil des membres, avec la mention « À la une ».</p>
+        <div className="mt-4 space-y-2">
+          {FEATURE_PLANS.map((p) => {
+            const on = p.days === plan.days;
+            return (
+              <button key={p.days} aria-pressed={on} onClick={() => setPromoteDays(p.days)} className={cx("flex w-full items-center gap-3 rounded-2xl border-2 p-3.5 text-left transition", on ? "border-brand-500 bg-brand-50/60" : "border-line")}>
+                <span className={cx("grid h-5 w-5 shrink-0 place-items-center rounded-full border-2", on ? "border-brand-500" : "border-line")}>{on && <span className="h-2.5 w-2.5 rounded-full bg-brand-500" />}</span>
+                <span className="min-w-0 flex-1"><span className="block text-[16px] font-semibold">{p.days === 1 ? "1 jour" : `${p.days} jours`}</span>{p.days > 1 && <span className="block text-[13.5px] text-muted">{fcfa(Math.round(p.price / p.days / 10) * 10)} par jour</span>}</span>
+                <span className="shrink-0 font-display text-[16px] font-semibold">{fcfa(p.price)}</span>
+              </button>
+            );
+          })}
+        </div>
+        <p className="mt-3 text-[13.5px] leading-snug text-muted">La mise à la une s'arrête au plus tard au début de l'événement.</p>
+        <Btn full className="mt-4" onClick={() => { setPromote(false); setPromotePay(true); }}>Payer {fcfa(plan.price)}</Btn>
+      </Sheet>
+      <PaySheet open={promotePay} onClose={() => setPromotePay(false)} label={`À la une, ${plan.days === 1 ? "1 jour" : `${plan.days} jours`}`} amount={plan.price} onPaid={() => featureEvent(e.id, plan.days)} />
       <Sheet open={choose} onClose={() => setChoose(false)} title="Choisir mon billet">
         <div className="space-y-2">
           {e.tiers.map((t) => {
@@ -248,8 +289,16 @@ export default function EventDetail() {
             <button aria-label="Ajouter un billet" disabled={count >= maxQty} onClick={() => setQty(count + 1)} className="grid h-9 w-9 place-items-center rounded-full bg-white text-brand-700 shadow-soft disabled:opacity-40"><Plus size={16} weight="bold" /></button>
           </span>
         </div>
-        <div className="mt-4 flex items-baseline justify-between px-1"><span className="text-[15px] text-muted">Total{presale ? (door ? ", tarif jour J" : ", tarif prévente") : ""}</span><span className="font-display text-[22px] font-semibold">{fcfa(total)}</span></div>
-        <Btn full className="mt-4" disabled={!tier} onClick={() => { setChoose(false); setPay(true); }}>Payer {fcfa(total)}</Btn>
+        <dl className="mt-4 space-y-1.5 px-1 text-[15px]">
+          <div className="flex justify-between"><dt className="text-muted">{count} × {tier ? fcfa(tierPrice(e, tier)) : ""}{presale ? (door ? ", tarif jour J" : ", tarif prévente") : ""}</dt><dd>{fcfa(total)}</dd></div>
+          <div className="flex justify-between">
+            <dt><button onClick={() => setFeeInfo(!feeInfo)} aria-expanded={feeInfo} className="flex items-center gap-1 text-muted">Frais de service<Info size={15} /></button></dt>
+            <dd>{fcfa(fee)}</dd>
+          </div>
+          {feeInfo && <p className="rounded-xl bg-mist px-3 py-2 text-[13.5px] leading-snug text-muted">{Math.round(SERVICE_FEE.rate * 100)} % du prix du billet, {fcfa(SERVICE_FEE.min)} minimum par billet. Ils financent le paiement sécurisé, les billets à QR code et le service CoeurUni. Ils ne sont pas remboursés en cas d'annulation.</p>}
+          <div className="flex items-baseline justify-between border-t border-line pt-2"><dt className="font-medium">Total</dt><dd className="font-display text-[22px] font-semibold">{fcfa(total + fee)}</dd></div>
+        </dl>
+        <Btn full className="mt-4" disabled={!tier} onClick={() => { setChoose(false); setPay(true); }}>Payer {fcfa(total + fee)}</Btn>
       </Sheet>
       <Sheet open={showTicket && !!ticket} onClose={() => setShowTicket(false)} title={places > 1 ? "Vos billets" : "Votre billet"}>
         {ticket && (
@@ -291,7 +340,7 @@ export default function EventDetail() {
         )}
       </Sheet>
       <Sheet open={cancel} onClose={() => setCancel(false)} title="Annuler votre participation ?">
-        <p className="text-[15px] leading-relaxed text-muted">Votre place sera proposée à un autre membre.{paid && " Le remboursement suit les conditions de l'organisateur."}</p>
+        <p className="text-[15px] leading-relaxed text-muted">Votre place sera proposée à un autre membre.{paid && " Le remboursement du billet suit les conditions de l'organisateur ; les frais de service ne sont pas remboursés."}</p>
         <div className="mt-5 flex gap-2.5"><Btn tone="line" className="flex-1" onClick={() => setCancel(false)}>Garder ma place</Btn><Btn tone="danger" className="flex-1" onClick={() => { cancelRsvp(e.id); setCancel(false); say("Participation annulée"); }}>Oui, annuler</Btn></div>
       </Sheet>
       <Sheet open={withdraw} onClose={() => setWithdraw(false)} title="Retirer votre proposition ?">

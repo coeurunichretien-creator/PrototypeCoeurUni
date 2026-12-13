@@ -7,7 +7,7 @@ import { Suspense } from "react";
 import { PostCard, PrayerCard, PrayerPremiumHint, VideoThumb } from "@/components/shared";
 import { Btn, IconBtn, Portrait, Segmented, Wordmark, useWho } from "@/components/ui";
 import { FICHES, FICHE_LABEL, FicheType, QUIZZES, VIDEOS, todayThought } from "@/lib/data";
-import { priceLabel } from "@/lib/events";
+import { isFeatured, priceLabel } from "@/lib/events";
 import { liveStories, useStore } from "@/lib/store";
 import { cx, eventDate } from "@/lib/utils";
 
@@ -51,7 +51,8 @@ function Stories() {
 function Fil() {
   const posts = useStore((s) => s.posts);
   const me = useStore((s) => s.me);
-  const event = useStore((s) => s.events.find((e) => !e.pending && e.at > Date.now()));
+  // Un événement mis à la une par son organisateur passe avant le prochain par date.
+  const event = useStore((s) => s.events.find((e) => isFeatured(e)) ?? s.events.filter((e) => !e.pending && e.at > Date.now()).sort((a, b) => a.at - b.at)[0]);
   return (
     <>
       <Stories />
@@ -76,7 +77,7 @@ function Fil() {
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={event.image} alt="" className="h-[72px] w-[72px] rounded-2xl object-cover" />
                 <span className="min-w-0 flex-1">
-                  <span className="block text-[12.5px] font-medium text-white/75">Prochain événement, {eventDate(event.at).full}</span>
+                  <span className="block text-[12.5px] font-medium text-white/75">{isFeatured(event) ? "À la une" : "Prochain événement"}, {eventDate(event.at).full}</span>
                   <span className="mt-0.5 line-clamp-2 block font-display text-[16.5px] font-semibold leading-tight">{event.title}</span>
                   <span className="mt-0.5 block text-[13px] text-white/75">{event.city}, {priceLabel(event).toLowerCase()}</span>
                 </span>

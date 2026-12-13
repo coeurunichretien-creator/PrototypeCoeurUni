@@ -1,4 +1,4 @@
-import { CEvent, TicketTier } from "./data";
+import { CEvent, SERVICE_FEE, TicketTier } from "./data";
 import { fcfa } from "./utils";
 
 /** Vrai quand la prévente est terminée : les billets passent au tarif jour J. */
@@ -22,3 +22,12 @@ export function priceLabel(e: CEvent): string {
   if (!p) return "Gratuit";
   return e.tiers.length > 1 ? `Dès ${fcfa(p)}` : fcfa(p);
 }
+
+/** Frais de service d'un billet : un pourcentage du prix, avec un minimum, arrondi à 10 FCFA. Rien sur un billet gratuit. */
+export const serviceFee = (price: number) => (price > 0 ? Math.max(SERVICE_FEE.min, Math.round((price * SERVICE_FEE.rate) / 10) * 10) : 0);
+
+/** Vrai tant que l'organisateur a payé la mise à la une et que l'événement n'a pas commencé. */
+export const isFeatured = (e: CEvent, now = Date.now()) => !e.pending && (e.featuredUntil ?? 0) > now && e.at > now;
+
+/** Événements à la une d'abord, puis par date. */
+export const byFeaturedThenDate = (a: CEvent, b: CEvent) => Number(isFeatured(b)) - Number(isFeatured(a)) || a.at - b.at;

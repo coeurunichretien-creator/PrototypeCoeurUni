@@ -6,7 +6,7 @@ import { useState } from "react";
 import { EventCard } from "@/components/events";
 import { Btn, Chip, Empty, IconBtn, Segmented } from "@/components/ui";
 import { EVENT_CATEGORIES } from "@/lib/data";
-import { hasEnded } from "@/lib/events";
+import { byFeaturedThenDate, hasEnded } from "@/lib/events";
 import { useStore } from "@/lib/store";
 
 export default function Evenements() {
@@ -19,7 +19,7 @@ export default function Evenements() {
   const [near, setNear] = useState(false);
   const [online, setOnline] = useState(false);
 
-  const upcoming = events.filter((e) => !e.pending && !hasEnded(e)).sort((a, b) => a.at - b.at);
+  const upcoming = events.filter((e) => !e.pending && !hasEnded(e)).sort(byFeaturedThenDate);
   const list = upcoming.filter((e) => (!cat || e.category === cat) && (!near || e.online || e.country === me.country) && (!online || e.online));
   const mine = events.filter((e) => tickets.some((t) => t.eventId === e.id) || interested.includes(e.id) || e.mine).sort((a, b) => a.at - b.at);
   const filtered = !!cat || near || online;

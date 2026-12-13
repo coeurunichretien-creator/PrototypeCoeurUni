@@ -172,6 +172,8 @@ export type CEvent = {
   tiers: TicketTier[];
   /** Fin de la prévente : après cette date, le tarif jour J s'applique. */
   presaleEnd: number;
+  /** Mise à la une payée par l'organisateur, jusqu'à cette date. */
+  featuredUntil?: number;
   /** Événement de démonstration toujours au tarif jour J. */
   alwaysDoor?: boolean;
   organizer: string; organizerId?: string; description: string; program: string[]; goingIds: string[];
@@ -224,7 +226,9 @@ export function seedEvents(now: number): CEvent[] {
     const sum = (k: "seats" | "taken") => e.tiers.reduce((n, t) => n + t[k], 0);
     const midnight = new Date(e.at);
     midnight.setHours(0, 0, 0, 0);
-    return { ...e, seats: e.tiers.length ? sum("seats") : e.seats ?? 0, taken: e.tiers.length ? sum("taken") : e.taken ?? 0, presaleEnd: e.presaleEnd ?? midnight.getTime() };
+    // La soirée d'Abidjan est mise à la une par son organisateur, pour la démonstration.
+    const featuredUntil = e.id === "e2" ? e.at : undefined;
+    return { ...e, featuredUntil, seats: e.tiers.length ? sum("seats") : e.seats ?? 0, taken: e.tiers.length ? sum("taken") : e.taken ?? 0, presaleEnd: e.presaleEnd ?? midnight.getTime() };
   });
 }
 
@@ -356,6 +360,14 @@ export const BOOSTS = [
   { days: 10, price: 3000 },
 ];
 export const FREE_LIKES_PER_DAY = 10;
+/** Frais de service payés par l'acheteur sur chaque billet payant. Réglables depuis l'admin. */
+export const SERVICE_FEE = { rate: 0.05, min: 100 };
+/** Mise à la une d'un événement par son organisateur. Prix réglables depuis l'admin. */
+export const FEATURE_PLANS = [
+  { days: 1, price: 1000 },
+  { days: 3, price: 2500 },
+  { days: 7, price: 5000 },
+];
 /** Audios de démonstration, par identifiant de publication ou de prière. */
 export const SEED_AUDIO: Record<string, string> = { p3: "/audio/enseignement-attente.m4a", pr2: "/audio/priere-entreprise.m4a" };
 export const PRAYER_QUOTA = { ecrit: 3, audio: 2 };

@@ -6,7 +6,7 @@ import {
   AUTO_REPLIES, BOOSTS, CEvent, COMMUNITY_ONLY, Comment, FREE_LIKES_PER_DAY, Gender, MEMBERS, PRAYER_QUOTA, PRAYER_QUOTA_PREMIUM, PREMIUM_PLANS, Post, PostKind, Prayer,
   REFERRAL_GOAL, Story, byId, seedEvents, seedPosts, seedPrayers, seedStories,
 } from "./data";
-import { tierPrice } from "./events";
+import { serviceFee, tierPrice } from "./events";
 import { uid } from "./utils";
 
 export type Me = {
@@ -22,7 +22,7 @@ export type Message = { id: string; from: "me" | "them"; text: string; at: numbe
 export type Match = { memberId: string; at: number };
 export type Filters = { country: string; city: string; ageMin: number; ageMax: number; confession: string; intent: string; certifiedOnly: boolean; onlineOnly: boolean; practice: string };
 type QueueItem = { id: string; kind: "likeback" | "typing" | "reply" | "friendAccept" | "certified" | "firstMessage" | "eventOk"; at: number; memberId?: string };
-export type Ticket = { eventId: string; code: string; at: number; tierId?: string; tierName?: string; qty: number; paid: number };
+export type Ticket = { eventId: string; code: string; at: number; tierId?: string; tierName?: string; qty: number; paid: number; fee?: number };
 export type Report = { id: string; kind: string; targetId: string; reason: string; at: number };
 
 export const DEFAULT_FILTERS: Filters = { country: "", city: "", ageMin: 22, ageMax: 45, confession: "", intent: "", certifiedOnly: false, onlineOnly: false, practice: "" };
@@ -111,6 +111,8 @@ type Actions = {
   addPrayer: (kind: "ecrit" | "audio", text: string, audioSec?: number, audio?: string) => boolean;
   support: (id: string) => void;
   rsvp: (eventId: string, tierId?: string, qty?: number) => void;
+  /** Met l'événement de l'organisateur à la une, ou prolonge la mise à la une. */
+  featureEvent: (eventId: string, days: number) => void;
   cancelRsvp: (eventId: string) => void;
   toggleInterested: (eventId: string) => void;
   proposeEvent: (e: Omit<CEvent, "id" | "taken" | "goingIds" | "mine" | "pending">) => string;
@@ -400,7 +402,11 @@ export const useStore = create<Store>()(
           if (!e || s.tickets.some((t) => t.eventId === eventId)) return;
           const tier = e.tiers.find((t) => t.id === tierId);
           set({
-            tickets: [...s.tickets, { eventId, code: "CU-" + uid().slice(0, 6).toUpperCase(), at: Date.now(), tierId: tier?.id, tierName: tier?.name, qty, paid: tier ? tierPrice(e, tier) * qty : 0 }],
+            tickets: [...s.tickets, (() => {
+              const price = tier ? tierPrice(e, tier) : 0;
+              const fee = serviceFee(price) * qty;
+              return { eventId, code: "CU-" + uid().slice(0, 6).toUpperCase(), at: Date.now(), tierId: tier?.id, tierName: tier?.name, qty, paid: price * qty + fee, fee };
+            })()],
             events: s.events.map((x) => (x.id === eventId ? { ...x, taken: x.taken + qty, tiers: x.tiers.map((t) => (t.id === tier?.id ? { ...t, taken: t.taken + qty } : t)) } : x)),
             interested: s.interested.filter((x) => x !== eventId),
           });
@@ -414,6 +420,13 @@ export const useStore = create<Store>()(
             events: s.events.map((e) => (e.id === eventId ? { ...e, taken: Math.max(0, e.taken - tk.qty), tiers: e.tiers.map((t) => (t.id === tk.tierId ? { ...t, taken: Math.max(0, t.taken - tk.qty) } : t)) } : e)),
           };
         }),
+        featureEvent: (eventId, days) => {
+          const e = get().events.find((x) => x.id === eventId && x.mine);
+          if (!e) return;
+          const until = Math.min(e.at, Math.max(Date.now(), e.featuredUntil ?? 0) + days * 864e5);
+          set((s) => ({ events: s.events.map((x) => (x.id === eventId ? { ...x, featuredUntil: until } : x)) }));
+          notify({ type: "evenement", title: "Événement à la une", text: `« ${e.title} » est mis en avant jusqu'au ${new Date(until).toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}.`, href: `/evenements/${eventId}` }, true);
+        },
         toggleInterested: (eventId) => set((s) => ({ interested: s.interested.includes(eventId) ? s.interested.filter((x) => x !== eventId) : [...s.interested, eventId] })),
         proposeEvent: (e) => {
           const id = uid();
@@ -549,7 +562,8 @@ export const useStore = create<Store>()(
             if (e.mine || e.at + e.durationH * 3600_000 > now) return e;
             const k = Math.ceil((now - e.at) / D);
             return { ...e, at: e.at + k * D, presaleEnd: e.alwaysDoor ? now - 3600_000 : e.presaleEnd + k * D };
-          });
+          // La démo garde toujours un événement à la une payé par son organisateur.
+          }).map((e) => (e.id === "e2" && (e.featuredUntil ?? 0) < now ? { ...e, featuredUntil: e.at } : e));
           if (now - s.seededAt < 18 * 3600_000) return set({ events });
           const mineStories = s.stories.filter((x) => x.authorId === "me" && now - x.at < D);
           set({ events, seededAt: now, stories: [...mineStories, ...seedStories(now)] });

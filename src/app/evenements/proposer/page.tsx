@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { MultiChips } from "@/components/profile";
 import { Area, Btn, Field, Header, Pick, Toggle } from "@/components/ui";
-import { COUNTRIES, EVENT_CATEGORIES, EventCategory } from "@/lib/data";
+import { COUNTRIES, EVENT_CATEGORIES, EventCategory, SERVICE_FEE } from "@/lib/data";
 import { useStore } from "@/lib/store";
 import { cx } from "@/lib/utils";
 import { TEXT } from "@/lib/limits";
@@ -101,6 +101,7 @@ export default function ProposerEvenement() {
             ))}
           </div>
         </div>
+        <p className="rounded-2xl bg-mist p-3.5 text-[14px] leading-snug text-muted">La publication est gratuite. Sur les billets payants, l'acheteur règle des frais de service de {Math.round(SERVICE_FEE.rate * 100)} % en plus du prix que vous fixez. Une fois l'événement validé, vous pourrez le mettre à la une.</p>
       </div>
       <div className="sticky bottom-0 border-t border-line/70 bg-white px-4 pb-4 pt-3 safe-b">
         {!valid && <p className="mb-2 text-[13px] leading-snug text-muted">Il manque {missing[0]}{missing.length > 1 && ` et ${missing.length - 1} autre${missing.length > 2 ? "s" : ""} information${missing.length > 2 ? "s" : ""}`}.</p>}
