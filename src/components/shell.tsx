@@ -173,7 +173,7 @@ function DemoPanel() {
         </div>
         {!ready && <p className="mt-3 text-[13px] text-muted">Disponibles une fois connecté.</p>}
       </div>
-      <button onClick={() => { s.resetAll(); router.push("/bienvenue"); }} className="flex h-11 items-center justify-center gap-2 rounded-full text-[14.5px] font-semibold text-brand-700 ring-1 ring-brand-300 transition hover:bg-white/60 active:scale-[0.98]">
+      <button onClick={() => { try { window.localStorage.removeItem("coeuruni-presentation-vue"); } catch {} s.resetAll(); router.push("/bienvenue"); }} className="flex h-11 items-center justify-center gap-2 rounded-full text-[14.5px] font-semibold text-brand-700 ring-1 ring-brand-300 transition hover:bg-white/60 active:scale-[0.98]">
         <ArrowCounterClockwise size={17} /> Réinitialiser le prototype
       </button>
     </aside>
