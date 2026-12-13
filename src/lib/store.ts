@@ -3,7 +3,7 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import {
-  AUTO_REPLIES, BOOSTS, CEvent, COMMUNITY_ONLY, Comment, FREE_LIKES_PER_DAY, Gender, MEMBERS, PRAYER_QUOTA, PREMIUM_PLANS, Post, PostKind, Prayer,
+  AUTO_REPLIES, BOOSTS, CEvent, COMMUNITY_ONLY, Comment, FREE_LIKES_PER_DAY, Gender, MEMBERS, PRAYER_QUOTA, PRAYER_QUOTA_PREMIUM, PREMIUM_PLANS, Post, PostKind, Prayer,
   REFERRAL_GOAL, Story, byId, seedEvents, seedPosts, seedPrayers, seedStories,
 } from "./data";
 import { tierPrice } from "./events";
@@ -106,6 +106,8 @@ type Actions = {
   addStory: (image: string, caption: string) => void;
   seeStory: (id: string) => void;
   prayerLeft: () => { ecrit: number; audio: number };
+  /** Quota du mois selon l'offre du membre. */
+  prayerQuota: () => { ecrit: number; audio: number };
   addPrayer: (kind: "ecrit" | "audio", text: string, audioSec?: number, audio?: string) => boolean;
   support: (id: string) => void;
   rsvp: (eventId: string, tierId?: string, qty?: number) => void;
@@ -377,11 +379,13 @@ export const useStore = create<Store>()(
         addStory: (image, caption) => set((s) => ({ stories: [{ id: uid(), authorId: "me", image, caption, at: Date.now() }, ...s.stories] })),
         seeStory: (id) => set((s) => ({ stories: s.stories.map((x) => (x.id === id && !x.seen ? { ...x, seen: true } : x)) })),
 
+        prayerQuota: () => (isPremium(get()) ? PRAYER_QUOTA_PREMIUM : PRAYER_QUOTA),
         prayerLeft: () => {
           const s = get();
+          const q = get().prayerQuota();
           const n = new Date();
           const mine = s.prayers.filter((p) => p.authorId === "me" && new Date(p.at).getMonth() === n.getMonth() && new Date(p.at).getFullYear() === n.getFullYear());
-          return { ecrit: PRAYER_QUOTA.ecrit - mine.filter((p) => p.kind === "ecrit").length, audio: PRAYER_QUOTA.audio - mine.filter((p) => p.kind === "audio").length };
+          return { ecrit: q.ecrit - mine.filter((p) => p.kind === "ecrit").length, audio: q.audio - mine.filter((p) => p.kind === "audio").length };
         },
         addPrayer: (kind, text, audioSec, audio) => {
           if (get().prayerLeft()[kind] <= 0) return false;

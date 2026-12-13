@@ -4,9 +4,9 @@ import { Bell, BookOpenText, CaretRight, Cross, HandsPraying, Newspaper, ImageSq
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
-import { PostCard, PrayerCard, VideoThumb } from "@/components/shared";
+import { PostCard, PrayerCard, PrayerPremiumHint, VideoThumb } from "@/components/shared";
 import { Btn, IconBtn, Portrait, Segmented, Wordmark, useWho } from "@/components/ui";
-import { FICHES, FICHE_LABEL, FicheType, PRAYER_QUOTA, QUIZZES, VIDEOS, todayThought } from "@/lib/data";
+import { FICHES, FICHE_LABEL, FicheType, QUIZZES, VIDEOS, todayThought } from "@/lib/data";
 import { priceLabel } from "@/lib/events";
 import { liveStories, useStore } from "@/lib/store";
 import { cx, eventDate } from "@/lib/utils";
@@ -62,7 +62,7 @@ function Fil() {
             <span className="flex h-11 flex-1 items-center rounded-full bg-mist px-4 text-[15.5px] text-muted">Partagez un témoignage…</span>
           </Link>
           <div className="mt-2.5 flex border-t border-line/70 pt-2">
-            {[["photo", "Photo", ImageSquare], ["audio", "Audio", Microphone], ["video", "Lien vidéo", YoutubeLogo]].map(([k, label, Icon]) => {
+            {[["photo", "Photo", ImageSquare], ["audio", "Audio", Microphone], ["video", "Vidéo", YoutubeLogo]].map(([k, label, Icon]) => {
               const I = Icon as typeof ImageSquare;
               return <Link key={k as string} href={`/publier?type=${k}`} className="flex h-9 flex-1 items-center justify-center gap-1.5 rounded-full text-[13.5px] font-semibold text-brand-700 active:bg-brand-50"><I size={18} />{label as string}</Link>;
             })}
@@ -155,6 +155,9 @@ function Foi() {
 function Prieres() {
   const prayers = useStore((s) => s.prayers);
   const left = useStore((s) => s.prayerLeft)();
+  const quota = useStore((s) => s.prayerQuota)();
+  const premium = useStore((s) => s.premiumUntil > Date.now());
+  const none = left.ecrit <= 0 && left.audio <= 0;
   return (
     <div className="space-y-3 px-3 pb-8 pt-4">
       <div className="rounded-[22px] bg-white p-4 shadow-soft">
@@ -169,11 +172,12 @@ function Prieres() {
           {([["ecrit", "écrites", BookOpenText], ["audio", "audio", Microphone]] as const).map(([k, label, Icon]) => (
             <div key={k} className="flex items-center gap-2.5 rounded-2xl bg-mist px-3 py-2.5">
               <Icon size={18} className="text-brand-500" />
-              <span className="text-[14px]"><span className={cx("font-display text-[17px] font-semibold", left[k] === 0 && "text-faint")}>{Math.max(0, left[k])}</span><span className="text-muted">/{PRAYER_QUOTA[k]} {label}</span></span>
+              <span className="text-[14px]"><span className={cx("font-display text-[17px] font-semibold", left[k] === 0 && "text-faint")}>{Math.max(0, left[k])}</span><span className="text-muted">/{quota[k]} {label}</span></span>
             </div>
           ))}
         </div>
         <Btn href="/prieres/nouvelle" full size="md" className="mt-3">Déposer une intention</Btn>
+        {none && !premium && <PrayerPremiumHint className="mt-2.5" />}
       </div>
       {prayers.map((p) => <PrayerCard key={p.id} prayer={p} />)}
     </div>

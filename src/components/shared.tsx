@@ -1,9 +1,9 @@
 "use client";
 
-import { ArrowBendUpLeft, ChatCircle, CheckCircle, DotsThree, Flag, HandsPraying, Lock, PaperPlaneRight, Play, Prohibit, ShareFat, Smiley, Trash } from "@phosphor-icons/react";
+import { ArrowBendUpLeft, ChatCircle, CheckCircle, Crown, DotsThree, Flag, HandsPraying, Lock, PaperPlaneRight, Play, Prohibit, ShareFat, Smiley, Trash } from "@phosphor-icons/react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { Comment, Post, Prayer, REACTIONS, SEED_AUDIO } from "@/lib/data";
+import { Comment, PRAYER_QUOTA_PREMIUM, Post, Prayer, REACTIONS, SEED_AUDIO } from "@/lib/data";
 import { useStore } from "@/lib/store";
 import { ago, cx, fcfa } from "@/lib/utils";
 import { AudioPlayer, Btn, Certified, Field, IconBtn, Portrait, Row, Sheet, useWho } from "./ui";
@@ -350,5 +350,15 @@ export function PrayerCard({ prayer }: { prayer: Prayer }) {
       <Sheet open={comments} onClose={() => setComments(false)} title="Encouragements" tall><Comments scope="prayer" targetId={prayer.id} comments={prayer.comments} /></Sheet>
       <ReportSheet open={report} onClose={() => setReport(false)} kind="priere" targetId={prayer.id} />
     </article>
+  );
+}
+
+/** Mention discrète de Premium, montrée seulement quand toutes les intentions du mois sont utilisées. */
+export function PrayerPremiumHint({ className }: { className?: string }) {
+  return (
+    <Link href="/premium" className={cx("flex items-center gap-2 rounded-2xl px-1 py-1.5 text-[13.5px] leading-snug text-muted", className)}>
+      <Crown size={16} weight="fill" className="shrink-0 text-gold-500" />
+      <span>Besoin de plus ? Avec Premium, {PRAYER_QUOTA_PREMIUM.ecrit} intentions écrites et {PRAYER_QUOTA_PREMIUM.audio} audio par mois. <span className="font-medium text-brand-600">Découvrir</span></span>
+    </Link>
   );
 }

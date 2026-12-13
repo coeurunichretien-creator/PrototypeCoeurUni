@@ -1,11 +1,11 @@
 "use client";
 
-import { ArrowLeft, Check, Crown, Eye, Heart, SlidersHorizontal } from "@phosphor-icons/react";
+import { ArrowLeft, Check, Crown, Eye, HandsPraying, Heart, SlidersHorizontal } from "@phosphor-icons/react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { PaySheet } from "@/components/shared";
 import { Btn, Sheet } from "@/components/ui";
-import { FREE_LIKES_PER_DAY, PREMIUM_PLANS } from "@/lib/data";
+import { FREE_LIKES_PER_DAY, PRAYER_QUOTA, PRAYER_QUOTA_PREMIUM, PREMIUM_PLANS } from "@/lib/data";
 import { isPremium, useStore } from "@/lib/store";
 import { cx, fcfa } from "@/lib/utils";
 
@@ -13,6 +13,7 @@ const PERKS = [
   { Icon: Eye, title: "Voir qui vous a liké", text: "Découvrez les membres intéressés et matchez sans attendre." },
   { Icon: Heart, title: "Likes illimités", text: `Au lieu de ${FREE_LIKES_PER_DAY} par jour avec l'offre gratuite.` },
   { Icon: SlidersHorizontal, title: "Filtres avancés", text: "Comptes certifiés, membres en ligne, pratique régulière." },
+  { Icon: HandsPraying, title: "Plus d'intentions de prière", text: `${PRAYER_QUOTA_PREMIUM.ecrit} écrites et ${PRAYER_QUOTA_PREMIUM.audio} audio par mois, au lieu de ${PRAYER_QUOTA.ecrit} et ${PRAYER_QUOTA.audio}. Soutenir et commenter restent gratuits pour tous.` },
 ];
 
 export default function Premium() {

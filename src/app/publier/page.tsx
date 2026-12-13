@@ -15,7 +15,7 @@ const KINDS: { key: PostKind; label: string; Icon: typeof TextAa }[] = [
   { key: "photo", label: "Photo", Icon: ImageSquare },
   { key: "temoignage", label: "Témoignage", Icon: Quotes },
   { key: "audio", label: "Audio", Icon: Microphone },
-  { key: "video", label: "Lien vidéo", Icon: YoutubeLogo },
+  { key: "video", label: "Vidéo", Icon: YoutubeLogo },
 ];
 
 export default function Publier() {

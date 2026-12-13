@@ -359,6 +359,8 @@ export const FREE_LIKES_PER_DAY = 10;
 /** Audios de démonstration, par identifiant de publication ou de prière. */
 export const SEED_AUDIO: Record<string, string> = { p3: "/audio/enseignement-attente.m4a", pr2: "/audio/priere-entreprise.m4a" };
 export const PRAYER_QUOTA = { ecrit: 3, audio: 2 };
+/** Quota mensuel avec Premium : plus large, pas illimité (anti-spam, stockage des audios). Réglable depuis l'admin. */
+export const PRAYER_QUOTA_PREMIUM = { ecrit: 10, audio: 5 };
 export const REFERRAL_GOAL = 3;
 
 // Réponses automatiques simulées dans la messagerie
