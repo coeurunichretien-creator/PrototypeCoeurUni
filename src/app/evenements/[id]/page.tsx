@@ -57,7 +57,7 @@ export default function EventDetail() {
         </div>
 
         <ul className="mt-5 space-y-3.5">
-          <li className="flex items-center gap-3 text-[15.5px]"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand-50 text-brand-600"><Clock size={19} /></span><span><span className="block font-medium capitalize">{d.full}</span><span className="block text-[14px] text-muted">À partir de {d.time}, durée {duration}</span></span></li>
+          <li className="flex items-center gap-3 text-[15.5px]"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand-50 text-brand-600"><Clock size={19} /></span><span><span className="block font-medium first-letter:uppercase">{d.full}</span><span className="block text-[14px] text-muted">À partir de {d.time}, durée {duration}</span></span></li>
           <li className="flex items-center gap-3 text-[15.5px]"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand-50 text-brand-600">{e.online ? <VideoCamera size={19} /> : <MapPin size={19} />}</span><span><span className="block font-medium">{e.place}</span><span className="block text-[14px] text-muted">{e.online ? "Le lien vous est envoyé après inscription" : `${e.city}, ${e.country}`}</span></span></li>
           <li className="flex items-center gap-3 text-[15.5px]"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand-50 text-brand-600"><UsersThree size={19} /></span><span><span className="block font-medium">{e.taken} participants</span><span className={cx("block text-[14px]", seats.warn ? "font-semibold text-danger" : "text-muted")}>{seats.text}</span></span></li>
         </ul>
@@ -114,7 +114,7 @@ export default function EventDetail() {
               <div className="p-5">
                 <p className="text-[13.5px] font-semibold text-brand-600">{e.category}</p>
                 <p className="mt-1 font-display text-[20px] font-semibold leading-tight">{e.title}</p>
-                <p className="mt-2 text-[14.5px] capitalize text-ink/80">{d.full}, {d.time}</p>
+                <p className="mt-2 text-[14.5px] first-letter:uppercase text-ink/80">{d.full}, {d.time}</p>
                 <p className="text-[14.5px] text-ink/80">{e.online ? e.place : `${e.place}, ${e.city}`}</p>
               </div>
               <div className="relative border-t-2 border-dashed border-brand-200">

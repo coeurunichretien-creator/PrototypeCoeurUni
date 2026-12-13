@@ -158,9 +158,9 @@ export function Field({ label, hint, error, className, ...rest }: React.InputHTM
   );
 }
 
-export function Area({ label, className, ...rest }: React.TextareaHTMLAttributes<HTMLTextAreaElement> & { label?: string }) {
+export function Area({ label, className, wrap, ...rest }: React.TextareaHTMLAttributes<HTMLTextAreaElement> & { label?: string; wrap?: string }) {
   return (
-    <label className="block">
+    <label className={cx("block", wrap)}>
       {label && <span className="mb-1.5 block text-[14px] font-medium text-ink">{label}</span>}
       <textarea {...rest} className={cx("w-full resize-none rounded-2xl border border-line bg-white p-4 text-[16px] leading-relaxed text-ink outline-none transition placeholder:text-faint focus:border-brand-500 focus:ring-4 focus:ring-brand-100", className)} />
     </label>

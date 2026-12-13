@@ -30,7 +30,7 @@ export default function QuizList() {
               <Link key={q.id} href={`/quiz/${q.id}`} className="flex items-center gap-4 rounded-[22px] bg-white p-4 shadow-soft transition active:scale-[0.99]">
                 <span className={cx("grid h-14 w-14 shrink-0 place-items-center rounded-2xl font-display text-[20px] font-semibold", r ? "bg-ok-50 text-ok" : "bg-brand-50 text-brand-600")}>{r ? <CheckCircle size={28} weight="fill" /> : q.questions.length}</span>
                 <span className="min-w-0 flex-1">
-                  <span className="text-[13px] font-medium text-brand-600">{q.level}, {q.theme.toLowerCase()}</span>
+                  <span className="text-[13px] font-medium text-brand-600">{q.level}, {q.theme.charAt(0).toLowerCase() + q.theme.slice(1)}</span>
                   <span className="block font-display text-[17px] font-semibold leading-tight">{q.title}</span>
                   <span className="mt-0.5 block text-[13.5px] text-muted">{r ? `Meilleur score ${r.best}/${r.total}, joué ${r.plays} fois` : `${q.questions.length} questions à choix multiples`}</span>
                 </span>

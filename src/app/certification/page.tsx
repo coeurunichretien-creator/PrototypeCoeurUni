@@ -23,7 +23,7 @@ function Capture({ label, hint, Icon, value, onChange, demo }: { label: string; 
         </div>
       </div>
       <div className="mt-3 flex gap-2">
-        <Btn size="sm" tone={value ? "line" : "primary"} className="flex-1" onClick={() => file.current?.click()}><Camera size={17} />{value ? "Reprendre" : "Prendre la photo"}</Btn>
+        <Btn size="sm" tone={value ? "line" : "primary"} className="flex-1" onClick={() => file.current?.click()}><Camera size={17} />{value ? "Reprendre" : "Photographier"}</Btn>
         {!value && <Btn size="sm" tone="soft" className="flex-1" onClick={() => onChange(demo)}>Image de démo</Btn>}
       </div>
       <input ref={file} type="file" accept="image/*" capture="user" hidden onChange={async (e) => { const f = e.target.files?.[0]; if (f) onChange(await fileToDataUrl(f, 500)); }} />
@@ -65,9 +65,9 @@ export default function Certification() {
       <Header title="Certifier mon compte" flat />
       <div className="flex-1 space-y-4 px-5 pb-6">
         <p className="text-[16px] leading-relaxed text-muted">Deux photos suffisent. Le badge <SealCheck size={17} weight="fill" className="inline text-brand-500" /> montre aux autres membres que vous êtes bien la personne que vous dites être.</p>
-        <Capture label="Votre selfie" hint="Visage dégagé, bien éclairé, sans lunettes de soleil." Icon={UserFocus} value={selfie} onChange={setSelfie} demo="/img/p/m1.jpg" />
+        <Capture label="Votre selfie" hint="Visage dégagé, bien éclairé, sans lunettes de soleil." Icon={UserFocus} value={selfie} onChange={setSelfie} demo={me?.photo ?? "/img/p/m1.jpg"} />
         <div><span className="mb-2 block text-[14px] font-medium">Type de pièce</span><Choice options={["Carte nationale d'identité", "Passeport", "Permis de conduire"]} value={type} onChange={setType} /></div>
-        <Capture label={type} hint="Photo nette, les quatre coins visibles, sans reflet." Icon={IdentificationCard} value={doc} onChange={setDoc} demo="/img/s/bible_ouverte.jpg" />
+        <Capture label={type} hint="Photo nette, les quatre coins visibles, sans reflet." Icon={IdentificationCard} value={doc} onChange={setDoc} demo="/img/s/piece-demo.svg" />
         <div className="flex gap-3 rounded-[20px] bg-mist p-4"><Lock size={22} weight="duotone" className="mt-0.5 shrink-0 text-brand-600" /><p className="text-[14px] leading-relaxed text-ink/80">Votre pièce d'identité reste privée. Elle n'est jamais visible par les autres membres, seulement par les personnes autorisées à vérifier les comptes. Certifié, vous pouvez toujours garder un avatar.</p></div>
       </div>
       <div className="sticky bottom-0 border-t border-line/70 bg-white px-5 pb-4 pt-3 safe-b"><Btn full disabled={!selfie || !doc} onClick={() => { submitCertification(); say("Documents envoyés pour vérification"); }}>Envoyer pour vérification</Btn></div>

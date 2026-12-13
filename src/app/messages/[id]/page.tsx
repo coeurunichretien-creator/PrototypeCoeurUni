@@ -65,7 +65,7 @@ export default function Chat() {
           const tail = messages[i + 1]?.from !== msg.from;
           return (
             <div key={msg.id}>
-              {showDay && <div className="my-3 text-center text-[12.5px] font-medium capitalize text-faint">{day}</div>}
+              {showDay && <div className="my-3 text-center text-[12.5px] font-medium first-letter:uppercase text-faint">{day}</div>}
               <div className={cx("flex", mine ? "justify-end" : "justify-start", tail ? "mb-2.5" : "mb-0.5")}>
                 <div className={cx("max-w-[80%] px-4 py-2.5 text-[16px] leading-snug", mine ? "rounded-[22px] bg-brand-500 text-white" : "rounded-[22px] bg-white text-ink shadow-soft", tail && (mine ? "rounded-br-md" : "rounded-bl-md"))}>
                   {msg.text}

@@ -66,7 +66,7 @@ export function EventCard({ e, big }: { e: CEvent; big?: boolean }) {
         {e.pending && <span className="absolute inset-0 grid place-items-center bg-brand-900/55 px-1 text-center text-[11.5px] font-semibold leading-tight text-white">En attente de validation</span>}
       </span>
       <span className="flex min-w-0 flex-1 flex-col py-0.5">
-        <span className="text-[13px] font-semibold capitalize text-brand-600">{d.weekday} {d.day} {d.month}, {d.time}</span>
+        <span className="block text-[13px] font-semibold text-brand-600 first-letter:uppercase">{d.weekday} {d.day} {d.month}, {d.time}</span>
         <span className="mt-0.5 line-clamp-2 font-display text-[16.5px] font-semibold leading-tight">{e.title}</span>
         <span className="mt-1 flex items-center gap-1 truncate text-[13.5px] text-muted">{e.online ? <VideoCamera size={14} /> : <MapPin size={14} />}{e.online ? "En ligne" : e.city}</span>
         <span className="mt-auto flex items-center gap-2 pt-1.5 text-[13px]">

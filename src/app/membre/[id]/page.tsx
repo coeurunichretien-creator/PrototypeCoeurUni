@@ -100,7 +100,7 @@ export default function Membre() {
       </div>
 
       {dating && (
-        <div className="fixed inset-x-0 bottom-0 z-30 bg-gradient-to-t from-white via-white to-white/0 px-5 pb-5 pt-8 safe-b">
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line/70 bg-white/95 px-5 pb-4 pt-3 backdrop-blur safe-b">
           {matched ? (
             <Link href={`/messages/${m.id}`}><Btn full><ChatCircleDots size={21} weight="fill" />Écrire à {m.firstName}</Btn></Link>
           ) : liked ? (

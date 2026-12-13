@@ -53,7 +53,7 @@ export default function Publier() {
           <Portrait who={me} size={42} />
           <Area rows={kind === "temoignage" ? 7 : 4} value={text} onChange={(e) => setText(e.target.value)} autoFocus maxLength={1200}
             placeholder={kind === "temoignage" ? "Racontez ce que Dieu a fait. Votre histoire peut relever quelqu'un." : kind === "audio" ? "Un mot pour présenter votre audio (facultatif)" : kind === "video" ? "Pourquoi partagez-vous cette vidéo ? (facultatif)" : "Qu'avez-vous sur le cœur ?"}
-            className={cx("min-w-0 flex-1 border-0 !p-0 !ring-0", kind === "temoignage" && "font-verse text-[20px]")} />
+            wrap="min-w-0 flex-1 pt-2" className={cx("border-0 !p-0 !ring-0", kind === "temoignage" && "font-verse text-[20px]")} />
         </div>
 
         {(kind === "photo" || kind === "temoignage") && (

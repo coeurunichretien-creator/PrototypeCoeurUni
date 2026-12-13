@@ -256,7 +256,7 @@ export function PostCard({ post, full }: { post: Post; full?: boolean }) {
 
       <div className="flex items-center gap-2 px-4 pt-3 text-[13.5px] text-muted">
         {total > 0 && <span className="flex items-center gap-1.5"><span className="tracking-[-0.15em]">{top.join("")}</span><span className="ml-1">{total}</span></span>}
-        <span className="ml-auto">{count > 0 && `${count} commentaire${count > 1 ? "s" : ""}`}{count > 0 && post.shares > 0 && "  ·  "}{post.shares > 0 && `${post.shares} partage${post.shares > 1 ? "s" : ""}`}</span>
+        <span className="ml-auto">{count > 0 && `${count} commentaire${count > 1 ? "s" : ""}`}{count > 0 && post.shares > 0 && ", "}{post.shares > 0 && `${post.shares} partage${post.shares > 1 ? "s" : ""}`}</span>
       </div>
 
       <div className="relative mt-2 flex border-t border-line/70 px-1 py-1">

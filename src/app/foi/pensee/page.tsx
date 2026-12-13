@@ -19,7 +19,7 @@ export default function Pensee() {
         <span className="pointer-events-none absolute -right-2 -top-10 h-72 w-72 rounded-full border-[34px] border-white/[0.05]" aria-hidden />
         <div className="[&_header]:!border-0 [&_header]:!bg-transparent [&_header]:!backdrop-blur-none [&_button]:text-white [&_h1]:text-white"><Header title="Pensée du jour" /></div>
         <div className="relative px-6 pt-4">
-          <p className="text-[14px] font-medium capitalize text-white/75">{new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}</p>
+          <p className="text-[14px] font-medium first-letter:uppercase text-white/75">{new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}</p>
           <p className="mt-4 font-verse text-[31px] italic leading-[1.18]">« {t.verse} »</p>
           <p className="mt-4 text-[15.5px] font-semibold">{t.ref}</p>
         </div>

@@ -53,10 +53,13 @@ export default function Communaute() {
           {received.length === 0 && sent.length === 0 && <Empty icon={<UserPlus size={30} weight="duotone" />} title="Aucune demande en attente" text="Les demandes d'ami que vous recevez ou envoyez apparaissent ici." />}
           {received.length > 0 && <h2 className="px-4 pt-3 text-[14px] font-semibold text-muted">Reçues</h2>}
           {received.map((m) => (
-            <Line key={m.id} m={m}>
-              <Btn size="sm" onClick={() => { answerFriend(m.id, true); say(`${m.firstName} fait partie de vos amis`); }}>Accepter</Btn>
-              <Btn size="sm" tone="line" onClick={() => answerFriend(m.id, false)}>Refuser</Btn>
-            </Line>
+            <div key={m.id}>
+              <Line m={m}>{null}</Line>
+              <div className="-mt-1 flex gap-2 pb-3 pl-[76px] pr-4">
+                <Btn size="sm" className="flex-1" onClick={() => { answerFriend(m.id, true); say(`${m.firstName} fait partie de vos amis`); }}>Accepter</Btn>
+                <Btn size="sm" tone="line" className="flex-1" onClick={() => answerFriend(m.id, false)}>Refuser</Btn>
+              </div>
+            </div>
           ))}
           {sent.length > 0 && <h2 className="px-4 pt-4 text-[14px] font-semibold text-muted">Envoyées</h2>}
           {sent.map((m) => <Line key={m.id} m={m}><Btn size="sm" tone="line" onClick={() => removeFriend(m.id)}>Annuler</Btn></Line>)}
