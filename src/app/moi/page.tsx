@@ -1,10 +1,10 @@
 "use client";
 
-import { CalendarHeart, Crown, Gear, Gift, Lightning, PencilSimple, SealCheck, ShieldCheck, UsersThree } from "@phosphor-icons/react";
+import { Briefcase, CalendarHeart, Crown, Gear, Gift, Lightning, PencilSimple, SealCheck, ShieldCheck, UsersThree } from "@phosphor-icons/react";
 import Link from "next/link";
 import { Certified, IconBtn, Portrait, Row } from "@/components/ui";
 import { REFERRAL_GOAL, confessionOf } from "@/lib/data";
-import { isBoosted, isPremium, useStore } from "@/lib/store";
+import { isBoosted, isPremium, isPro, useStore } from "@/lib/store";
 import { ageFrom, cx, remaining } from "@/lib/utils";
 
 export default function Moi() {
@@ -12,6 +12,7 @@ export default function Moi() {
   const me = s.me!;
   const premium = isPremium(s);
   const boosted = isBoosted(s);
+  const pro = isPro(s);
   const friends = Object.values(s.friends).filter((f) => f === "friend").length;
   const filleuls = Math.min(REFERRAL_GOAL, s.referral.filleuls.length);
   const stats = [[s.matches.length, "Matchs", "/messages"], [s.likedMe.length, "Likes reçus", "/rencontres/likes"], [friends, "Amis", "/communaute"]] as const;
@@ -75,6 +76,7 @@ export default function Moi() {
       <div className="mx-3 mt-3 divide-y divide-line/70 overflow-hidden rounded-[22px] bg-white shadow-soft">
         <Row href="/communaute" icon={<UsersThree size={20} />} title="Mes amis" sub={`${friends} ami${friends > 1 ? "s" : ""} dans la communauté`} />
         <Row href="/evenements?vue=miens" icon={<CalendarHeart size={20} />} title="Mes événements" sub={s.tickets.length ? `${s.tickets.length} billet${s.tickets.length > 1 ? "s" : ""}` : "Aucun billet pour l'instant"} />
+        <Row href="/pro" icon={<Briefcase size={20} />} title="CoeurUni Pro" sub={pro ? `Organisateur Pro, actif encore ${remaining(s.proUntil)}` : "Pour les organisateurs : événements illimités, ventes et entrées"} right={pro ? <span className="rounded-full bg-brand-50 px-2.5 py-1 text-[12px] font-semibold text-brand-700">Actif</span> : undefined} />
         <Row href="/parametres" icon={<ShieldCheck size={20} />} title="Confidentialité et sécurité" sub="Visibilité, notifications, membres bloqués" />
       </div>
     </div>

@@ -1,15 +1,16 @@
 "use client";
 
-import { ArrowLeft, BookmarkSimple, CalendarPlus, Clock, Info, MapPin, MapTrifold, MegaphoneSimple, Minus, NavigationArrow, Plus, ShareFat, Ticket, UsersThree, VideoCamera } from "@phosphor-icons/react";
+import { ArrowLeft, Briefcase, BookmarkSimple, CalendarPlus, CaretRight, ChartBar, Clock, Info, MapPin, MapTrifold, MegaphoneSimple, Minus, NavigationArrow, Plus, ShareFat, Ticket, UsersThree, VideoCamera } from "@phosphor-icons/react";
 import { useParams, useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { DateBlock, FeaturedBadge, FriendsGoing, TicketCode, seatsLabel } from "@/components/events";
 import { seatCode, ticketImage } from "@/lib/ticket";
 import { PaySheet, shareLink } from "@/components/shared";
 import { Btn, Missing, Portrait, Sheet } from "@/components/ui";
-import { FEATURE_PLANS, SERVICE_FEE, byId } from "@/lib/data";
+import { FEATURE_PLANS, PRO_FEATURE_DISCOUNT, SERVICE_FEE, byId } from "@/lib/data";
+import Link from "next/link";
 import { fromPrice, hasEnded, hasPresale, isDoorPrice, isFeatured, serviceFee, tierLeft, tierPrice } from "@/lib/events";
-import { useStore } from "@/lib/store";
+import { isPro, useStore } from "@/lib/store";
 import { cx, eventDate, fcfa } from "@/lib/utils";
 
 export default function EventDetail() {
@@ -19,6 +20,7 @@ export default function EventDetail() {
   const ticket = useStore((s) => s.tickets.find((t) => t.eventId === id));
   const saved = useStore((s) => s.interested.includes(id));
   const me = useStore((s) => s.me);
+  const pro = useStore(isPro);
   const { rsvp, cancelRsvp, toggleInterested, withdrawEvent, featureEvent, say } = useStore.getState();
   const [pay, setPay] = useState(false);
   const [showTicket, setShowTicket] = useState(false);
@@ -47,7 +49,9 @@ export default function EventDetail() {
   const total = tier ? tierPrice(e, tier) * count : 0;
   const fee = tier ? serviceFee(tierPrice(e, tier)) * count : 0;
   const featured = isFeatured(e);
-  const plan = FEATURE_PLANS.find((p) => p.days === promoteDays) ?? FEATURE_PLANS[1];
+  // Les organisateurs Pro paient la mise à la une moins cher.
+  const plans = FEATURE_PLANS.map((p) => ({ ...p, full: p.price, price: pro ? Math.round((p.price * (1 - PRO_FEATURE_DISCOUNT)) / 10) * 10 : p.price }));
+  const plan = plans.find((p) => p.days === promoteDays) ?? plans[1];
   const dayMonth = (t: number) => new Date(t).toLocaleDateString("fr-FR", { day: "numeric", month: "long" });
   const ended = hasEnded(e);
   const canBook = !e.pending && !ticket && !seats.full && !ended;
@@ -146,8 +150,20 @@ export default function EventDetail() {
           <li className="flex items-center gap-3 text-[15.5px]"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand-50 text-brand-600"><UsersThree size={19} /></span><span><span className="block font-medium">{e.taken} participants</span><span className={cx("block text-[14px]", seats.warn ? "font-semibold text-danger" : "text-muted")}>{seats.text}</span></span></li>
         </ul>
 
-        {canPromote && (
+        {e.mine && !e.pending && (
           <div className="mt-5 rounded-[20px] bg-brand-50 p-4">
+            <Link href={`/evenements/${e.id}/gestion`} className="flex items-center gap-3 transition active:scale-[0.99]">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white text-brand-600"><ChartBar size={20} weight="fill" /></span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[15.5px] font-semibold text-brand-800">{e.taken} {paid ? "billets vendus" : "inscrits"} sur {e.seats}</span>
+                <span className="block text-[14px] text-ink/70">{pro ? "Ventes, entrées et participants" : "Ouvrir le tableau de bord"}</span>
+              </span>
+              <CaretRight size={18} className="shrink-0 text-brand-600" />
+            </Link>
+          </div>
+        )}
+        {canPromote && (
+          <div className="mt-2.5 rounded-[20px] bg-brand-50 p-4">
             <div className="flex items-start gap-3">
               <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white text-brand-600"><MegaphoneSimple size={20} weight="fill" /></span>
               <span className="min-w-0 flex-1">
@@ -224,6 +240,7 @@ export default function EventDetail() {
         <div className="mt-3 flex items-center gap-3 rounded-[20px] bg-mist p-3.5">
           {e.mine ? <Portrait who={me} size={44} /> : organizer ? <Portrait who={organizer} size={44} /> : <span className="grid h-11 w-11 place-items-center rounded-full bg-brand-500 font-display text-[17px] font-semibold text-white">{e.organizer[0]}</span>}
           <span className="min-w-0 flex-1"><span className="block truncate text-[15.5px] font-semibold">{e.organizer}</span><span className="block text-[13.5px] text-muted">{e.mine ? "Proposé par vous" : "Organisateur vérifié par CoeurUni"}</span></span>
+          {(e.mine ? pro : e.pro) && <span className="flex shrink-0 items-center gap-1 rounded-full bg-white px-2.5 py-1 text-[12.5px] font-semibold text-brand-700"><Briefcase size={13} weight="fill" />Pro</span>}
         </div>
         {e.goingIds.length > 0 && <div className="mt-5"><FriendsGoing e={e} /></div>}
         {!e.online && (
@@ -243,6 +260,7 @@ export default function EventDetail() {
         <div><div className="font-display text-[20px] font-semibold leading-none">{e.tiers.length > 1 && <span className="mr-1 text-[13px] font-medium text-muted">Dès</span>}{fcfa(fromPrice(e))}</div><div className="mt-1 text-[12.5px] text-muted">{!paid ? "Entrée libre" : !presale ? "par personne" : door ? "tarif jour J" : "tarif prévente"}</div></div>
         {e.pending ? <Btn tone="soft" className="flex-1" onClick={() => setWithdraw(true)}>Retirer ma proposition</Btn>
           : ended ? <Btn disabled className="flex-1">Événement terminé</Btn>
+          : e.mine ? <Btn className="flex-1" onClick={() => shareLink(e.title, say, `/evenements/${e.id}`)}><ShareFat size={20} />Partager mon événement</Btn>
           : ticket ? <Btn tone="soft" className="flex-1" onClick={() => setShowTicket(true)}><Ticket size={20} />{places > 1 ? "Voir mes billets" : "Voir mon billet"}</Btn>
           : seats.full ? <Btn tone="soft" className="flex-1" onClick={() => { toggleInterested(e.id); say(saved ? "Retiré de vos événements" : "Nous vous préviendrons si une place se libère"); }}>{saved ? "Alerte activée" : "Complet, me prévenir"}</Btn>
           : <Btn className="flex-1" onClick={book}>{paid ? "Choisir mon billet" : "Je participe"}</Btn>}
@@ -252,18 +270,20 @@ export default function EventDetail() {
       <Sheet open={promote} onClose={() => setPromote(false)} title={featured ? "Prolonger la mise à la une" : "Mettre à la une"}>
         <p className="text-[14.5px] leading-snug text-muted">Votre événement passe en tête de la liste des événements et s'affiche sur l'accueil des membres, avec la mention « À la une ».</p>
         <div className="mt-4 space-y-2">
-          {FEATURE_PLANS.map((p) => {
+          {plans.map((p) => {
             const on = p.days === plan.days;
             return (
               <button key={p.days} aria-pressed={on} onClick={() => setPromoteDays(p.days)} className={cx("flex w-full items-center gap-3 rounded-2xl border-2 p-3.5 text-left transition", on ? "border-brand-500 bg-brand-50/60" : "border-line")}>
                 <span className={cx("grid h-5 w-5 shrink-0 place-items-center rounded-full border-2", on ? "border-brand-500" : "border-line")}>{on && <span className="h-2.5 w-2.5 rounded-full bg-brand-500" />}</span>
                 <span className="min-w-0 flex-1"><span className="block text-[16px] font-semibold">{p.days === 1 ? "1 jour" : `${p.days} jours`}</span>{p.days > 1 && <span className="block text-[13.5px] text-muted">{fcfa(Math.round(p.price / p.days / 10) * 10)} par jour</span>}</span>
-                <span className="shrink-0 font-display text-[16px] font-semibold">{fcfa(p.price)}</span>
+                <span className="shrink-0 text-right">{pro && <s className="block text-[12.5px] text-muted">{fcfa(p.full)}</s>}<span className="font-display text-[16px] font-semibold">{fcfa(p.price)}</span></span>
               </button>
             );
           })}
         </div>
         <p className="mt-3 text-[13.5px] leading-snug text-muted">La mise à la une s'arrête au plus tard au début de l'événement.</p>
+        {pro ? <p className="mt-2 flex items-center gap-1.5 text-[13.5px] font-medium text-brand-700"><Briefcase size={15} weight="fill" />Tarif Pro : -{Math.round(PRO_FEATURE_DISCOUNT * 100)} % appliqué</p>
+          : <Link href="/pro" className="mt-2 flex items-center gap-1.5 text-[13.5px] font-semibold text-brand-700"><Briefcase size={15} weight="fill" />-{Math.round(PRO_FEATURE_DISCOUNT * 100)} % avec CoeurUni Pro</Link>}
         <Btn full className="mt-4" onClick={() => { setPromote(false); setPromotePay(true); }}>Payer {fcfa(plan.price)}</Btn>
       </Sheet>
       <PaySheet open={promotePay} onClose={() => setPromotePay(false)} label={`À la une, ${plan.days === 1 ? "1 jour" : `${plan.days} jours`}`} amount={plan.price} onPaid={() => featureEvent(e.id, plan.days)} />

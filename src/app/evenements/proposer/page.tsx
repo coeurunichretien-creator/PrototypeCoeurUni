@@ -1,12 +1,12 @@
 "use client";
 
-import { Plus, Trash } from "@phosphor-icons/react";
+import { Briefcase, CalendarX, Plus, Trash } from "@phosphor-icons/react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { MultiChips } from "@/components/profile";
 import { Area, Btn, Field, Header, Pick, Toggle } from "@/components/ui";
-import { COUNTRIES, EVENT_CATEGORIES, EventCategory, SERVICE_FEE } from "@/lib/data";
-import { useStore } from "@/lib/store";
+import { COUNTRIES, EVENT_CATEGORIES, EventCategory, FREE_EVENTS_PER_MONTH, SERVICE_FEE } from "@/lib/data";
+import { isPro, useStore } from "@/lib/store";
 import { cx } from "@/lib/utils";
 import { TEXT } from "@/lib/limits";
 
@@ -18,6 +18,8 @@ const COVERS = ["/img/e/e9.jpg", "/img/e/e1.jpg", "/img/e/e4.jpg", "/img/e/e6.jp
 export default function ProposerEvenement() {
   const router = useRouter();
   const me = useStore((s) => s.me)!;
+  const pro = useStore(isPro);
+  const left = useStore((s) => s.eventsLeft());
   const { proposeEvent, say } = useStore.getState();
   const [f, setF] = useState({ title: "", category: "" as EventCategory | "", date: "", time: "18:00", online: false, country: me.country, city: me.city, place: "", free: true, seats: "100", duration: "3", description: "", image: COVERS[0] });
   const [tiers, setTiers] = useState<Tier[]>([{ name: "Standard", presale: "", door: "", seats: "100" }]);
@@ -43,14 +45,31 @@ export default function ProposerEvenement() {
     midnight.setHours(0, 0, 0, 0);
     const list = f.free ? [] : tiers.map((t, i) => ({ id: `t${i}`, name: t.name.trim(), presale: +t.presale, door: +t.door || +t.presale, seats: +t.seats, taken: 0 }));
     const id = proposeEvent({ title: f.title.trim(), category: f.category as EventCategory, image: f.image, at, durationH: +f.duration, city: f.online ? "En ligne" : f.city, country: f.online ? "" : f.country, place: f.place.trim(), online: f.online, tiers: list, presaleEnd: midnight.getTime(), seats: f.free ? +f.seats || 100 : list.reduce((n, t) => n + t.seats, 0), organizer: me.firstName, description: f.description.trim(), program: [] });
+    if (!id) return say("Vous avez atteint la limite d'événements de ce mois", "warn");
     say("Événement envoyé pour validation");
     router.replace(`/evenements/${id}`);
   };
+  if (left <= 0) {
+    const next = new Date();
+    next.setMonth(next.getMonth() + 1, 1);
+    return (
+      <div className="flex min-h-full flex-col bg-white">
+        <Header title="Proposer un événement" />
+        <div className="flex flex-1 flex-col items-center justify-center px-8 pb-16 text-center">
+          <span className="grid h-16 w-16 place-items-center rounded-full bg-brand-50 text-brand-600"><CalendarX size={30} weight="duotone" /></span>
+          <h2 className="mt-4 font-display text-[21px] font-semibold">{FREE_EVENTS_PER_MONTH} événements proposés ce mois-ci</h2>
+          <p className="mt-2 max-w-[32ch] text-[15px] leading-relaxed text-muted">L'offre gratuite permet {FREE_EVENTS_PER_MONTH} événements par mois. Vous pourrez en proposer de nouveau à partir du 1er {next.toLocaleDateString("fr-FR", { month: "long" })}, ou dès maintenant avec CoeurUni Pro.</p>
+          <Btn className="mt-6" href="/pro"><Briefcase size={20} weight="fill" />Découvrir CoeurUni Pro</Btn>
+          <Btn tone="ghost" className="mt-1" onClick={() => router.back()}>Retour</Btn>
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="flex min-h-full flex-col bg-white">
       <Header title="Proposer un événement" />
       <div className="flex-1 space-y-4 px-4 pb-6 pt-2">
-        <p className="rounded-2xl bg-brand-50 px-4 py-3 text-[14.5px] leading-relaxed text-brand-800">Chaque événement est relu par l'équipe CoeurUni avant d'être publié, en général sous 24 heures.</p>
+        <p className="rounded-2xl bg-brand-50 px-4 py-3 text-[14.5px] leading-relaxed text-brand-800">{pro ? "Organisateur Pro : votre événement est relu en priorité, en moins de 2 heures." : `Chaque événement est relu par l'équipe CoeurUni avant d'être publié, en général sous 24 heures. ${left === 1 ? "Il vous reste 1 événement" : `Il vous reste ${left} événements`} à proposer ce mois-ci.`}</p>
         <Field label="Nom de l'événement" value={f.title} onChange={(e) => up({ title: e.target.value })} placeholder="Veillée de louange des jeunes" maxLength={TEXT.eventTitle} />
         <div><span className="mb-2 block text-[14px] font-medium">Catégorie</span><MultiChips options={EVENT_CATEGORIES} value={f.category ? [f.category] : []} onChange={(v) => up({ category: (v[v.length - 1] ?? "") as EventCategory })} /></div>
         <div className="grid grid-cols-[1.4fr_1fr] gap-3">

@@ -28,7 +28,7 @@ Puis ouvrir http://localhost:3000. Sur ordinateur, l'application s'affiche dans 
 
 ## Périmètre
 
-V1 du cahier des charges : compte, profil guidé, certification, rencontres, messagerie entre matchs, Premium, Boost Match, communauté, fil d'actualité, stories, intentions de prière, spiritualité, quiz, vidéos (liens YouTube), parrainage, notifications et paramètres. Les événements (billets par type, prix prévente et jour J, frais de service de 5 % payés par l'acheteur, mise à la une payante pour l'organisateur) remplacent l'assistant IA.
+V1 du cahier des charges : compte, profil guidé, certification, rencontres, messagerie entre matchs, Premium, Boost Match, communauté, fil d'actualité, stories, intentions de prière, spiritualité, quiz, vidéos (liens YouTube), parrainage, notifications et paramètres. Les événements (billets par type, prix prévente et jour J, frais de service de 5 % payés par l'acheteur, mise à la une payante pour l'organisateur) remplacent l'assistant IA. CoeurUni Pro, l'offre des organisateurs : événements illimités, validation prioritaire, tableau de bord des ventes, contrôle des entrées par QR code, mise à la une à -30 %. Le compte de démonstration organise déjà un événement dont les ventes arrivent en direct.
 
 ## Organisation du code
 

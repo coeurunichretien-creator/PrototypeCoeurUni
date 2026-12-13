@@ -174,6 +174,12 @@ export type CEvent = {
   presaleEnd: number;
   /** Mise à la une payée par l'organisateur, jusqu'à cette date. */
   featuredUntil?: number;
+  /** Organisateur abonné à CoeurUni Pro. */
+  pro?: boolean;
+  /** Date de proposition, pour la limite d'événements par mois de l'offre gratuite. */
+  createdAt?: number;
+  /** Visites de la fiche, pour le tableau de bord de l'organisateur. */
+  views?: number;
   /** Événement de démonstration toujours au tarif jour J. */
   alwaysDoor?: boolean;
   organizer: string; organizerId?: string; description: string; program: string[]; goingIds: string[];
@@ -191,10 +197,10 @@ export function seedEvents(now: number): CEvent[] {
   const tonight = Math.max(day(0, 20), Math.ceil((now + 2 * H) / H) * H);
   type Raw = Omit<CEvent, "seats" | "taken" | "presaleEnd"> & { seats?: number; taken?: number; presaleEnd?: number };
   const raw: Raw[] = [
-    { id: "e1", title: "Nuit de louange « Un seul cœur »", category: "Louange", image: "/img/e/e1.jpg", at: day(2, 20), durationH: 4, city: "Dakar", country: "Sénégal", place: "Grand Théâtre National", tiers: [tk("Standard", 2000, 3000, 600, 444, "Placement libre"), tk("VIP", 5000, 7000, 150, 118, "Places assises devant la scène, entrée réservée"), tk("Étudiant", 1000, 1500, 50, 50, "Carte d'étudiant demandée à l'entrée")], organizer: "Collectif Louange Dakar", organizerId: "jeanne",
+    { id: "e1", title: "Nuit de louange « Un seul cœur »", category: "Louange", image: "/img/e/e1.jpg", at: day(2, 20), durationH: 4, city: "Dakar", country: "Sénégal", place: "Grand Théâtre National", tiers: [tk("Standard", 2000, 3000, 600, 444, "Placement libre"), tk("VIP", 5000, 7000, 150, 118, "Places assises devant la scène, entrée réservée"), tk("Étudiant", 1000, 1500, 50, 50, "Carte d'étudiant demandée à l'entrée")], organizer: "Collectif Louange Dakar", organizerId: "jeanne", pro: true,
       description: "Quatre heures de louange avec les chorales de dix paroisses et assemblées de Dakar. Toutes confessions bienvenues, on vient comme on est.",
       program: ["20h00 — Accueil et prière d'ouverture", "20h30 — Chorales réunies", "22h00 — Temps d'adoration", "23h30 — Bénédiction et envoi"], goingIds: ["esther", "josue", "jeanne", "elie"] },
-    { id: "e2", title: "Soirée célibataires : se préparer au mariage", category: "Célibataires", image: "/img/e/e16.jpg", at: day(4, 18), durationH: 3, city: "Abidjan", country: "Côte d'Ivoire", place: "Espace Latrille, Cocody", tiers: [tk("Standard", 3000, 4000, 90, 77, "Enseignement, tables de discussion et buffet"), tk("VIP", 6000, 8000, 30, 20, "Table réservée et échange avec l'orateur")], organizer: "CoeurUni Abidjan", organizerId: "pasteur",
+    { id: "e2", title: "Soirée célibataires : se préparer au mariage", category: "Célibataires", image: "/img/e/e16.jpg", at: day(4, 18), durationH: 3, city: "Abidjan", country: "Côte d'Ivoire", place: "Espace Latrille, Cocody", tiers: [tk("Standard", 3000, 4000, 90, 77, "Enseignement, tables de discussion et buffet"), tk("VIP", 6000, 8000, 30, 20, "Table réservée et échange avec l'orateur")], organizer: "CoeurUni Abidjan", organizerId: "pasteur", pro: true,
       description: "Une soirée pour se rencontrer en vrai, dans un cadre sain. Enseignement court, tables de discussion par thème, puis temps libre autour d'un buffet.",
       program: ["18h00 — Accueil", "18h30 — « Choisir et être choisi », Pasteur Jean Adjovi", "19h15 — Tables de discussion", "20h15 — Buffet et échanges"], goingIds: ["naomi", "emmanuel", "pasteur"] },
     { id: "e3", title: "Veillée de prière pour les familles", category: "Veillée", image: "/img/e/e9.jpg", at: day(1, 21), durationH: 3, city: "En ligne", country: "", place: "Diffusion sur YouTube", online: true, tiers: [], seats: 5000, taken: 1840, organizer: "Paroisse Saint-Joseph de Médina",
@@ -360,6 +366,15 @@ export const BOOSTS = [
   { days: 10, price: 3000 },
 ];
 export const FREE_LIKES_PER_DAY = 10;
+/** CoeurUni Pro, l'offre des organisateurs (églises, associations, collectifs). Prix réglables depuis l'admin. */
+export const PRO_PLANS = [
+  { id: "pro1", label: "1 mois", months: 1, price: 15000, note: "" },
+  { id: "pro12", label: "12 mois", months: 12, price: 150000, note: "12 500 FCFA par mois, 2 mois offerts" },
+];
+/** Événements qu'un organisateur sans Pro peut proposer chaque mois. */
+export const FREE_EVENTS_PER_MONTH = 2;
+/** Réduction Pro sur la mise à la une. */
+export const PRO_FEATURE_DISCOUNT = 0.3;
 /** Frais de service payés par l'acheteur sur chaque billet payant. Réglables depuis l'admin. */
 export const SERVICE_FEE = { rate: 0.05, min: 100 };
 /** Mise à la une d'un événement par son organisateur. Prix réglables depuis l'admin. */

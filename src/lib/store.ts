@@ -3,10 +3,11 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import {
-  AUTO_REPLIES, BOOSTS, CEvent, COMMUNITY_ONLY, Comment, FREE_LIKES_PER_DAY, Gender, MEMBERS, PRAYER_QUOTA, PRAYER_QUOTA_PREMIUM, PREMIUM_PLANS, Post, PostKind, Prayer,
+  AUTO_REPLIES, BOOSTS, CEvent, COMMUNITY_ONLY, Comment, FREE_EVENTS_PER_MONTH, FREE_LIKES_PER_DAY, Gender, MEMBERS, PRAYER_QUOTA, PRAYER_QUOTA_PREMIUM, PREMIUM_PLANS, PRO_PLANS, Post, PostKind, Prayer,
   REFERRAL_GOAL, Story, byId, seedEvents, seedPosts, seedPrayers, seedStories,
 } from "./data";
-import { serviceFee, tierPrice } from "./events";
+import { hasEnded, serviceFee, tierPrice } from "./events";
+import { seatCode } from "./ticket";
 import { uid } from "./utils";
 
 export type Me = {
@@ -21,8 +22,10 @@ export type MessageMedia = { image?: string };
 export type Message = { id: string; from: "me" | "them"; text: string; at: number } & MessageMedia;
 export type Match = { memberId: string; at: number };
 export type Filters = { country: string; city: string; ageMin: number; ageMax: number; confession: string; intent: string; certifiedOnly: boolean; onlineOnly: boolean; practice: string };
-type QueueItem = { id: string; kind: "likeback" | "typing" | "reply" | "friendAccept" | "certified" | "firstMessage" | "eventOk"; at: number; memberId?: string };
+type QueueItem = { id: string; kind: "likeback" | "typing" | "reply" | "friendAccept" | "certified" | "firstMessage" | "eventOk" | "sale"; at: number; memberId?: string };
 export type Ticket = { eventId: string; code: string; at: number; tierId?: string; tierName?: string; qty: number; paid: number; fee?: number };
+/** Un billet vendu sur un événement de l'utilisateur. `entered` liste les places déjà validées à l'entrée. */
+export type Sale = { id: string; memberId: string; tierId?: string; tierName?: string; qty: number; price: number; at: number; code: string; entered: string[] };
 export type Report = { id: string; kind: string; targetId: string; reason: string; at: number };
 
 export const DEFAULT_FILTERS: Filters = { country: "", city: "", ageMin: 22, ageMax: 45, confession: "", intent: "", certifiedOnly: false, onlineOnly: false, practice: "" };
@@ -42,6 +45,10 @@ type Data = {
   premiumPlan: string;
   autoRenew: boolean;
   boostUntil: number;
+  /** CoeurUni Pro, l'offre des organisateurs. */
+  proUntil: number; proPlan: string; proAutoRenew: boolean;
+  /** Ventes des événements proposés par l'utilisateur, par événement. */
+  sales: Record<string, Sale[]>;
   liked: string[]; passed: string[]; likedMe: string[]; matches: Match[];
   /** Matchs retirés : ces membres ne reviennent plus dans les rencontres. */
   unmatched: string[];
@@ -119,6 +126,12 @@ type Actions = {
   withdrawEvent: (id: string) => void;
   saveQuiz: (id: string, score: number, total: number) => void;
   subscribe: (planId: string) => void;
+  subscribePro: (planId: string) => void;
+  cancelPro: () => void;
+  /** Événements que l'utilisateur peut encore proposer ce mois-ci. */
+  eventsLeft: () => number;
+  /** Valide une place à l'entrée à partir de la référence du billet. */
+  checkIn: (eventId: string, code: string) => "ok" | "deja" | "inconnu";
   cancelPremium: () => void;
   buyBoost: (days: number) => void;
   submitCertification: () => void;
@@ -144,7 +157,7 @@ const allPrefs = (): Record<NotifType, boolean> => ({ like: true, match: true, m
 function blank(): Data {
   const now = Date.now();
   return {
-    seededAt: now, account: null, loggedIn: false, me: null, certification: "none", premiumUntil: 0, premiumPlan: "", autoRenew: false, boostUntil: 0,
+    seededAt: now, account: null, loggedIn: false, me: null, certification: "none", premiumUntil: 0, premiumPlan: "", autoRenew: false, boostUntil: 0, proUntil: 0, proPlan: "", proAutoRenew: false, sales: {},
     liked: [], passed: [], likedMe: [], matches: [], unmatched: [], seenLikes: [], likeDay: "", likeCount: 0, chats: {}, unread: {}, friends: {}, blocked: [], reports: [], hidden: [],
     posts: seedPosts(now), stories: seedStories(now), prayers: seedPrayers(now), events: seedEvents(now), tickets: [], interested: [], quiz: {},
     notifs: [], notifPrefs: allPrefs(), privacy: { showOnline: true, showCity: true, discoverable: true, friendRequests: true }, lang: "fr",
@@ -230,6 +243,72 @@ export const useStore = create<Store>()(
           notify({ type: "compte", title: "Votre Premium est terminé", text: "Vous êtes de nouveau en offre gratuite. Vos Matchs et vos conversations sont conservés.", href: "/premium" });
         }
       };
+      const renewPro = () => {
+        const s = get();
+        const now = Date.now();
+        if (!s.proUntil || s.proUntil > now) return;
+        const plan = PRO_PLANS.find((p) => p.id === s.proPlan);
+        if (s.proAutoRenew && plan) {
+          let until = s.proUntil;
+          while (until <= now) until += plan.months * 30 * 864e5;
+          set({ proUntil: until });
+          notify({ type: "compte", title: "CoeurUni Pro renouvelé", text: `Votre abonnement Pro ${plan.label} a été renouvelé : ${plan.price.toLocaleString("fr-FR")} FCFA débités.`, href: "/pro" });
+        } else {
+          set({ proUntil: 0, proPlan: "", proAutoRenew: false });
+          notify({ type: "compte", title: "Votre offre Pro est terminée", text: "Vos événements restent publiés et vos ventes continuent. Le tableau de bord détaillé et le contrôle des entrées ne sont plus disponibles.", href: "/pro" });
+        }
+      };
+      /** Un membre achète un billet (ou s'inscrit) sur un événement de l'utilisateur ; la vente suivante est programmée. */
+      const sellOne = (eventId: string) => {
+        const s = get();
+        const e = s.events.find((x) => x.id === eventId && x.mine && !x.pending);
+        if (!e || hasEnded(e) || e.taken >= e.seats) return;
+        const sold = s.sales[eventId] ?? [];
+        const buyers = MEMBERS.filter((m) => !e.goingIds.includes(m.id) && !s.blocked.includes(m.id));
+        const buyer = buyers.length ? buyers[Math.floor(Math.random() * buyers.length)] : MEMBERS[Math.floor(Math.random() * MEMBERS.length)];
+        const open = e.tiers.filter((t) => t.taken < t.seats);
+        const tier = open.length ? open[Math.random() < 0.65 ? 0 : Math.floor(Math.random() * open.length)] : undefined;
+        if (e.tiers.length && !tier) return;
+        const left = tier ? tier.seats - tier.taken : e.seats - e.taken;
+        const qty = Math.min(left, Math.random() < 0.3 ? 2 : 1);
+        const sale: Sale = { id: uid(), memberId: buyer.id, tierId: tier?.id, tierName: tier?.name, qty, price: tier ? tierPrice(e, tier) : 0, at: Date.now(), code: "CU-" + uid().slice(0, 6).toUpperCase(), entered: [] };
+        set((st) => ({
+          sales: { ...st.sales, [eventId]: [sale, ...(st.sales[eventId] ?? [])] },
+          events: st.events.map((x) => (x.id === eventId ? { ...x, taken: x.taken + qty, views: (x.views ?? 0) + 6 + Math.floor(Math.random() * 18), goingIds: x.goingIds.includes(buyer.id) ? x.goingIds : [...x.goingIds, buyer.id], tiers: x.tiers.map((t) => (t.id === tier?.id ? { ...t, taken: t.taken + qty } : t)) } : x)),
+          queue: sold.length + 1 < 14 ? [...st.queue, { id: uid(), kind: "sale", at: Date.now() + 18_000 + Math.floor(Math.random() * 17_000), memberId: eventId }] : st.queue,
+        }));
+        const what = tier ? `a acheté ${qty} billet${qty > 1 ? "s" : ""} ${tier.name}` : `s'est ${buyer.gender === "femme" ? "inscrite" : "inscrit"}${qty > 1 ? " avec une autre personne" : ""}`;
+        // Seule la première vente s'affiche en bannière ; les suivantes vont dans les notifications.
+        notify({ type: "evenement", title: tier ? "Billet vendu" : "Nouvelle inscription", text: `${buyer.firstName} ${what} pour « ${e.title} ».`, href: `/evenements/${eventId}/gestion`, actorId: buyer.id }, sold.length > 0);
+      };
+      /** Compte de démonstration : un événement déjà proposé et validé, avec ses premières ventes, pour montrer le côté organisateur. */
+      const seedMyEvent = (me: Me, now: number) => {
+        const D = 864e5;
+        const at = new Date(now + 9 * D);
+        at.setHours(15, 0, 0, 0);
+        const presaleEnd = new Date(at.getTime() - D);
+        presaleEnd.setHours(0, 0, 0, 0);
+        const tiers = [
+          { id: "t0", name: "Standard", presale: 1000, door: 1500, seats: 120, taken: 0 },
+          { id: "t1", name: "Soutien", perks: "Place réservée, soutient l'organisation", presale: 5000, door: 5000, seats: 20, taken: 0 },
+        ];
+        const buyers = ["esther", "josue", "naomi", "elie", "grace", "emmanuel", "ruth"].filter((id) => byId(id));
+        const sales: Sale[] = buyers.map((memberId, i) => {
+          const tier = tiers[i % 3 === 2 ? 1 : 0];
+          const qty = i % 4 === 1 ? 2 : 1;
+          tier.taken += qty;
+          return { id: uid(), memberId, tierId: tier.id, tierName: tier.name, qty, price: tier.presale, at: now - (i + 1) * 5 * 3600_000, code: "CU-" + uid().slice(0, 6).toUpperCase(), entered: [] };
+        });
+        const event: CEvent = {
+          id: "mon-evenement", title: "Après-midi de louange des jeunes", category: "Jeunesse", image: "/img/e/e20.jpg", at: at.getTime(), durationH: 3,
+          city: me.city, country: me.country, place: me.church || "Salle paroissiale", tiers, presaleEnd: presaleEnd.getTime(),
+          seats: tiers.reduce((n, t) => n + t.seats, 0), taken: tiers.reduce((n, t) => n + t.taken, 0), organizer: me.firstName,
+          description: "Un après-midi de chants, de témoignages et de prière, préparé par les jeunes de la paroisse. Ouvert à tous, venez avec vos amis.",
+          program: ["15h00 — Accueil", "15h30 — Louange", "16h30 — Témoignages", "17h30 — Prière et envoi"], goingIds: buyers,
+          mine: true, createdAt: now - 3 * D, views: 412,
+        };
+        set((s) => ({ events: [event, ...s.events], sales: { [event.id]: sales }, queue: [...s.queue, { id: uid(), kind: "sale", at: now + 25_000, memberId: event.id }] }));
+      };
       const receive = (memberId: string, text: string, activeChat: string | null) => {
         const s = get();
         if (s.blocked.includes(memberId) || !s.matches.some((m) => m.memberId === memberId)) return;
@@ -291,6 +370,7 @@ export const useStore = create<Store>()(
             ? { firstName: "David", lastName: "Sarr", gender, birth: "1994-03-18", country: "Sénégal", city: "Dakar", job: "Ingénieur", bio: "Dakarois, choriste à mes heures. Je cherche une femme de foi avec qui avancer, simplement et sérieusement.", photo: "/img/p/m5.jpg", confession: "Catholique", practice: "Chaque semaine à l'église", church: "Paroisse Saint-Joseph de Médina", intent: "Mariage", timeline: "D'ici 2 ans", expectations: ["Prier ensemble", "Fonder une famille", "Dialogue et écoute"], interests: ["Chorale", "Sport", "Voyages", "Lecture biblique"] }
             : { firstName: "Marie", lastName: "Gomis", gender, birth: "1996-07-02", country: "Sénégal", city: "Dakar", job: "Enseignante", bio: "Enseignante, grande sœur de quatre. Je cherche un homme droit, qui prie et qui sait rire.", photo: "/img/p/f6.jpg", confession: "Catholique", practice: "Chaque semaine à l'église", church: "Paroisse Saint-Joseph de Médina", intent: "Mariage", timeline: "D'ici 2 ans", expectations: ["Prier ensemble", "Fonder une famille", "Fidélité"], interests: ["Chorale", "Cuisine", "Voyages", "Lecture biblique"] };
           set({ ...blank(), account: { email: "demo@coeuruni.app", provider: "email", verified: true, pass: digest(DEMO_PASSWORD) }, loggedIn: true, me, ...seedRelations(me, now) });
+          seedMyEvent(me, now);
         },
 
         completeProfile: (me) => set({ me, ...seedRelations(me, Date.now()) }),
@@ -429,11 +509,33 @@ export const useStore = create<Store>()(
         },
         toggleInterested: (eventId) => set((s) => ({ interested: s.interested.includes(eventId) ? s.interested.filter((x) => x !== eventId) : [...s.interested, eventId] })),
         proposeEvent: (e) => {
+          if (get().eventsLeft() <= 0) return "";
           const id = uid();
-          set((s) => ({ events: [{ ...e, id, taken: 0, goingIds: [], mine: true, pending: true }, ...s.events], queue: [...s.queue, { id: uid(), kind: "eventOk", at: Date.now() + 20_000, memberId: id }] }));
+          // Pro : relecture prioritaire (moins de 2 h en vrai, quelques secondes dans la démo).
+          const delay = isPro(get()) ? 6_000 : 20_000;
+          set((s) => ({ events: [{ ...e, id, taken: 0, goingIds: [], mine: true, pending: true, createdAt: Date.now(), views: 0 }, ...s.events], queue: [...s.queue, { id: uid(), kind: "eventOk", at: Date.now() + delay, memberId: id }] }));
           return id;
         },
-        withdrawEvent: (id) => set((s) => ({ events: s.events.filter((e) => !(e.id === id && e.mine)), tickets: s.tickets.filter((t) => t.eventId !== id), interested: s.interested.filter((x) => x !== id), queue: s.queue.filter((q) => q.memberId !== id) })),
+        withdrawEvent: (id) => set((s) => {
+          const sales = { ...s.sales };
+          delete sales[id];
+          return { events: s.events.filter((e) => !(e.id === id && e.mine)), sales, tickets: s.tickets.filter((t) => t.eventId !== id), interested: s.interested.filter((x) => x !== id), queue: s.queue.filter((q) => q.memberId !== id) };
+        }),
+        eventsLeft: () => {
+          const s = get();
+          if (isPro(s)) return Infinity;
+          const now = new Date();
+          const thisMonth = s.events.filter((e) => e.mine && e.createdAt && new Date(e.createdAt).getMonth() === now.getMonth() && new Date(e.createdAt).getFullYear() === now.getFullYear()).length;
+          return Math.max(0, FREE_EVENTS_PER_MONTH - thisMonth);
+        },
+        checkIn: (eventId, code) => {
+          const c = code.trim().toUpperCase();
+          const sale = (get().sales[eventId] ?? []).find((x) => Array.from({ length: x.qty }, (_, i) => seatCode(x.code, i, x.qty)).includes(c));
+          if (!sale) return "inconnu";
+          if (sale.entered.includes(c)) return "deja";
+          set((s) => ({ sales: { ...s.sales, [eventId]: s.sales[eventId].map((x) => (x.id === sale.id ? { ...x, entered: [...x.entered, c] } : x)) } }));
+          return "ok";
+        },
 
         saveQuiz: (id, score, total) => set((s) => {
           const prev = s.quiz[id];
@@ -446,6 +548,12 @@ export const useStore = create<Store>()(
           set({ premiumUntil: base + plan.months * 30 * 864e5, premiumPlan: planId, autoRenew: true });
         },
         cancelPremium: () => set({ autoRenew: false }),
+        subscribePro: (planId) => {
+          const plan = PRO_PLANS.find((p) => p.id === planId)!;
+          const base = Math.max(Date.now(), get().proUntil);
+          set({ proUntil: base + plan.months * 30 * 864e5, proPlan: planId, proAutoRenew: true });
+        },
+        cancelPro: () => set({ proAutoRenew: false }),
         buyBoost: (days) => {
           if (!BOOSTS.some((b) => b.days === days)) return;
           set((s) => ({ boostUntil: Math.max(Date.now(), s.boostUntil) + days * 864e5, ambientAt: Date.now() + 9000, ambientIdx: 0 }));
@@ -487,6 +595,7 @@ export const useStore = create<Store>()(
           if (!s.loggedIn || !s.me) return;
           const now = Date.now();
           if (s.premiumUntil && s.premiumUntil <= now) renewPremium();
+          if (s.proUntil && s.proUntil <= now) renewPro();
           const due = s.queue.filter((q) => q.at <= now);
           if (due.length) {
             set({ queue: s.queue.filter((q) => q.at > now) });
@@ -513,8 +622,10 @@ export const useStore = create<Store>()(
                 if (ev?.pending) {
                   set((st) => ({ events: st.events.map((e) => (e.id === id ? { ...e, pending: false } : e)) }));
                   notify({ type: "evenement", title: "Événement validé", text: `« ${ev.title} » est publié. Les membres peuvent s'inscrire.`, href: `/evenements/${id}` });
+                  set((st) => ({ queue: [...st.queue, { id: uid(), kind: "sale", at: Date.now() + 10_000, memberId: id }] }));
                 }
               }
+              if (q.kind === "sale") sellOne(id);
               if (q.kind === "certified") {
                 set({ certification: "certified" });
                 notify({ type: "compte", title: "Compte certifié", text: "Votre identité est vérifiée. Le badge apparaît sur votre profil.", href: "/moi" });
@@ -554,6 +665,7 @@ export const useStore = create<Store>()(
         /** Garde la démo vivante après plusieurs jours : stories et dates d'événements sont recalées. */
         refreshTime: () => {
           renewPremium();
+          renewPro();
           const s = get();
           const now = Date.now();
           const D = 864e5;
@@ -593,6 +705,7 @@ export const useStore = create<Store>()(
 );
 
 export const isPremium = (s: { premiumUntil: number }) => s.premiumUntil > Date.now();
+export const isPro = (s: { proUntil: number }) => s.proUntil > Date.now();
 export const isBoosted = (s: { boostUntil: number }) => s.boostUntil > Date.now();
 export const likesLeft = (s: Pick<Data, "likeDay" | "likeCount" | "premiumUntil">) =>
   isPremium(s) ? Infinity : FREE_LIKES_PER_DAY - (s.likeDay === new Date().toDateString() ? s.likeCount : 0);
