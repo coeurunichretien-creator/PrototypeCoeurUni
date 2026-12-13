@@ -25,6 +25,7 @@ export default function Publier() {
   const [text, setText] = useState("");
   const [image, setImage] = useState<string>();
   const [sec, setSec] = useState(0);
+  const [clip, setClip] = useState<string>();
   const [url, setUrl] = useState("");
   const file = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -34,7 +35,7 @@ export default function Publier() {
   const vid = youtubeId(url);
   const valid = kind === "photo" ? !!image : kind === "audio" ? sec > 0 : kind === "video" ? !!vid : text.trim().length > 0;
   const publish = () => {
-    addPost({ kind, text: text.trim(), image: kind === "photo" || kind === "temoignage" ? image : undefined, audioSec: kind === "audio" ? sec : undefined, videoId: kind === "video" ? vid! : undefined });
+    addPost({ kind, text: text.trim(), image: kind === "photo" || kind === "temoignage" ? image : undefined, audioSec: kind === "audio" ? sec : undefined, audio: kind === "audio" ? clip : undefined, videoId: kind === "video" ? vid! : undefined });
     say("Publié sur le fil");
     router.replace("/accueil");
   };
@@ -79,7 +80,7 @@ export default function Publier() {
             </div>
           )
         )}
-        {kind === "audio" && <Recorder onDone={setSec} max={180} />}
+        {kind === "audio" && <Recorder onDone={(n, a) => { setSec(n); setClip(a); }} max={180} />}
         {kind === "video" && (
           <div>
             <Field label="Lien YouTube" inputMode="url" placeholder="https://youtu.be/…" value={url} onChange={(e) => setUrl(e.target.value)} error={url && !vid ? "Ce lien n'est pas reconnu. Collez l'adresse d'une vidéo YouTube." : ""} hint="Les vidéos ne sont pas hébergées dans l'app : seul le lien est partagé." />

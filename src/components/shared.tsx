@@ -3,7 +3,7 @@
 import { ArrowBendUpLeft, ChatCircle, CheckCircle, DotsThree, Flag, HandsPraying, Lock, PaperPlaneRight, Play, Prohibit, ShareFat, Smiley, Trash } from "@phosphor-icons/react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { Comment, Post, Prayer, REACTIONS } from "@/lib/data";
+import { Comment, Post, Prayer, REACTIONS, SEED_AUDIO } from "@/lib/data";
 import { useStore } from "@/lib/store";
 import { ago, cx, fcfa } from "@/lib/utils";
 import { AudioPlayer, Btn, Certified, Field, IconBtn, Portrait, Row, Sheet, useWho } from "./ui";
@@ -282,7 +282,7 @@ export function PostCard({ post, full }: { post: Post; full?: boolean }) {
         // eslint-disable-next-line @next/next/no-img-element
         <img src={post.image} alt="" className={cx("mt-3 max-h-[420px] w-full object-cover", !full && "px-0")} />
       )}
-      {post.kind === "audio" && post.audioSec && <div className="px-4 pt-3"><AudioPlayer sec={post.audioSec} /></div>}
+      {post.kind === "audio" && post.audioSec && <div className="px-4 pt-3"><AudioPlayer sec={post.audioSec} src={post.audio ?? SEED_AUDIO[post.id]} /></div>}
       {post.videoId && <div className="px-4 pt-3"><VideoThumb id={post.videoId} className="rounded-2xl" /></div>}
 
       <div className="flex items-center gap-2 px-4 pt-3 text-[13.5px] text-muted">
@@ -338,7 +338,7 @@ export function PrayerCard({ prayer }: { prayer: Prayer }) {
         {prayer.authorId !== "me" && <IconBtn label="Signaler" onClick={() => setReport(true)} className="-mr-2 text-faint"><Flag size={18} /></IconBtn>}
       </div>
       <p className="mt-3 font-verse text-[19px] leading-snug text-ink">{prayer.text}</p>
-      {prayer.kind === "audio" && prayer.audioSec && <div className="mt-3"><AudioPlayer sec={prayer.audioSec} /></div>}
+      {prayer.kind === "audio" && prayer.audioSec && <div className="mt-3"><AudioPlayer sec={prayer.audioSec} src={prayer.audio ?? SEED_AUDIO[prayer.id]} /></div>}
       <div className="mt-4 flex items-center gap-2">
         {prayer.authorId !== "me" && <button onClick={() => support(prayer.id)} aria-pressed={!!prayer.supported} className={cx("flex h-11 items-center gap-2 rounded-full px-4 text-[14.5px] font-semibold transition active:scale-95", prayer.supported ? "bg-brand-500 text-white" : "bg-brand-50 text-brand-700")}>
           <HandsPraying size={19} weight={prayer.supported ? "fill" : "regular"} />{prayer.supported ? "Je prie avec vous" : "Je prie pour vous"}

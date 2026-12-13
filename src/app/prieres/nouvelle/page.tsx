@@ -15,10 +15,11 @@ export default function NouvellePriere() {
   const [kind, setKind] = useState<"ecrit" | "audio">(left.ecrit > 0 ? "ecrit" : "audio");
   const [text, setText] = useState("");
   const [sec, setSec] = useState(0);
+  const [clip, setClip] = useState<string>();
   const none = left.ecrit <= 0 && left.audio <= 0;
   const valid = left[kind] > 0 && (kind === "ecrit" ? text.trim().length >= 10 : sec > 0);
   const submit = () => {
-    if (!addPrayer(kind, text.trim() || "Intention confiée de vive voix", kind === "audio" ? sec : undefined)) return say("Quota du mois atteint", "warn");
+    if (!addPrayer(kind, text.trim() || "Intention confiée de vive voix", kind === "audio" ? sec : undefined, kind === "audio" ? clip : undefined)) return say("Quota du mois atteint", "warn");
     say("Intention confiée à la communauté");
     router.replace("/accueil?vue=prieres");
   };
@@ -40,7 +41,7 @@ export default function NouvellePriere() {
           <div className="mt-5 rounded-[20px] bg-brand-50 p-4 text-[15px] leading-relaxed text-brand-800">Vous avez déposé toutes vos intentions du mois. Vos quotas se renouvellent le {next}. D'ici là, vous pouvez soutenir celles des autres membres.</div>
         ) : (
           <div className="mt-5 space-y-4">
-            {kind === "audio" && <Recorder onDone={setSec} max={120} />}
+            {kind === "audio" && <Recorder onDone={(n, a) => { setSec(n); setClip(a); }} max={120} />}
             <Area label={kind === "audio" ? "En une phrase, pour quoi priez-vous ? (facultatif)" : "Votre intention"} rows={kind === "audio" ? 2 : 6} maxLength={500} value={text} onChange={(e) => setText(e.target.value)} placeholder={kind === "audio" ? "Pour ma famille, pour un examen…" : "Seigneur, je te confie…"} className={kind === "ecrit" ? "font-verse text-[20px]" : ""} />
             <p className="text-[13.5px] leading-relaxed text-muted">Votre intention est visible par les membres de CoeurUni. Ils peuvent la soutenir et vous laisser un encouragement.</p>
           </div>

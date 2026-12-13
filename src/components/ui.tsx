@@ -310,55 +310,126 @@ export const Card = ({ children, className }: { children: ReactNode; className?:
   <div className={cx("overflow-hidden rounded-[22px] bg-white shadow-soft", className)}>{children}</div>
 );
 
-/* ---------- Audio simulé (enregistrement et lecture) ---------- */
+/* ---------- Audio (enregistrement au micro et lecture) ---------- */
 
 const BARS = [0.5, 0.9, 0.6, 1, 0.4, 0.8, 0.55, 0.95, 0.7, 0.45, 0.85, 0.6, 1, 0.5, 0.75, 0.9, 0.4, 0.65, 0.95, 0.55, 0.8, 0.45, 0.7, 0.9, 0.5, 0.6, 0.85, 0.4];
 
-export function AudioPlayer({ sec, tone = "brand" }: { sec: number; tone?: "brand" | "white" }) {
+/** Un seul audio joue à la fois : en lancer un met l'autre en pause. */
+let current: HTMLAudioElement | null = null;
+
+/** Sans `src` (audio publié avant l'enregistrement réel), la lecture est seulement figurée. */
+export function AudioPlayer({ sec, src, tone = "brand" }: { sec: number; src?: string; tone?: "brand" | "white" }) {
   const [playing, setPlaying] = useState(false);
   const [pos, setPos] = useState(0);
+  const [length, setLength] = useState(sec);
+  const el = useRef<HTMLAudioElement | null>(null);
   useEffect(() => {
-    if (!playing) return;
+    if (!src) return;
+    const a = new Audio();
+    a.preload = "metadata";
+    a.src = src;
+    el.current = a;
+    const meta = () => { if (Number.isFinite(a.duration) && a.duration > 0) setLength(a.duration); };
+    const time = () => setPos(a.currentTime);
+    const stop = () => setPlaying(false);
+    const end = () => { setPlaying(false); setPos(0); a.currentTime = 0; };
+    a.addEventListener("loadedmetadata", meta);
+    a.addEventListener("timeupdate", time);
+    a.addEventListener("pause", stop);
+    a.addEventListener("ended", end);
+    return () => { a.pause(); if (current === a) current = null; a.removeEventListener("loadedmetadata", meta); a.removeEventListener("timeupdate", time); a.removeEventListener("pause", stop); a.removeEventListener("ended", end); el.current = null; };
+  }, [src]);
+  useEffect(() => {
+    if (src || !playing) return;
     const t = setInterval(() => setPos((p) => p + 0.25), 250);
     return () => clearInterval(t);
-  }, [playing]);
+  }, [playing, src]);
   useEffect(() => {
-    if (pos >= sec) { setPlaying(false); setPos(0); }
-  }, [pos, sec]);
-  const done = pos / sec;
+    if (!src && pos >= length) { setPlaying(false); setPos(0); }
+  }, [pos, length, src]);
+  const toggle = () => {
+    const a = el.current;
+    if (!a) return setPlaying(!playing);
+    if (playing) return a.pause();
+    if (current && current !== a) current.pause();
+    current = a;
+    a.play().then(() => setPlaying(true)).catch(() => setPlaying(false));
+  };
+  const seek = (e: React.MouseEvent<HTMLDivElement>) => {
+    const a = el.current;
+    if (!a) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    a.currentTime = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * length;
+    setPos(a.currentTime);
+  };
+  const done = Math.min(1, pos / Math.max(length, 0.1));
   return (
     <div className={cx("flex items-center gap-3 rounded-2xl p-3", tone === "brand" ? "bg-brand-50" : "bg-white/15")}>
-      <button onClick={() => setPlaying(!playing)} aria-label={playing ? "Mettre en pause" : "Écouter"} className={cx("grid h-11 w-11 shrink-0 place-items-center rounded-full transition active:scale-90", tone === "brand" ? "bg-brand-500 text-white" : "bg-white text-brand-600")}>
+      <button onClick={toggle} aria-label={playing ? "Mettre en pause" : "Écouter"} className={cx("grid h-11 w-11 shrink-0 place-items-center rounded-full transition active:scale-90", tone === "brand" ? "bg-brand-500 text-white" : "bg-white text-brand-600")}>
         {playing ? <Pause size={18} weight="fill" /> : <Play size={18} weight="fill" />}
       </button>
-      <div className="flex h-8 flex-1 items-center gap-[3px]" aria-hidden>
+      <div className={cx("flex h-8 flex-1 items-center gap-[3px]", src && "cursor-pointer")} aria-hidden onClick={seek}>
         {BARS.map((b, i) => (
           <span key={i} className={cx("w-[3px] flex-1 rounded-full transition-colors", i / BARS.length < done ? (tone === "brand" ? "bg-brand-500" : "bg-white") : tone === "brand" ? "bg-brand-200" : "bg-white/40")} style={{ height: `${b * 100}%` }} />
         ))}
       </div>
-      <span className={cx("w-9 shrink-0 text-right text-[13px] font-medium tabular-nums", tone === "brand" ? "text-brand-700" : "text-white")}>{mmss(playing || pos ? pos : sec)}</span>
+      <span className={cx("w-9 shrink-0 text-right text-[13px] font-medium tabular-nums", tone === "brand" ? "text-brand-700" : "text-white")}>{mmss(playing || pos ? pos : length)}</span>
     </div>
   );
 }
 
-export function Recorder({ onDone, max = 120 }: { onDone: (sec: number) => void; max?: number }) {
-  const [state, setState] = useState<"idle" | "rec" | "done">("idle");
+/** Enregistre la voix avec le micro de l'appareil. `onDone(0)` signale que l'enregistrement a été retiré. */
+export function Recorder({ onDone, max = 120 }: { onDone: (sec: number, audio?: string) => void; max?: number }) {
+  const [state, setState] = useState<"idle" | "asking" | "rec" | "done">("idle");
   const [sec, setSec] = useState(0);
-  const ref = useRef(0);
+  const [clip, setClip] = useState("");
+  const [error, setError] = useState("");
+  const rec = useRef<MediaRecorder | null>(null);
+  const started = useRef(0);
+  const done = useRef(onDone);
+  useEffect(() => { done.current = onDone; }, [onDone]);
+  const stop = () => { if (rec.current?.state === "recording") rec.current.stop(); };
   useEffect(() => {
     if (state !== "rec") return;
     const t = setInterval(() => {
-      ref.current += 1;
-      setSec(ref.current);
-      if (ref.current >= max) { setState("done"); onDone(ref.current); }
-    }, 1000);
+      const n = Math.floor((Date.now() - started.current) / 1000);
+      setSec(n);
+      if (n >= max) stop();
+    }, 250);
     return () => clearInterval(t);
-  }, [state, max, onDone]);
+  }, [state, max]);
+  useEffect(() => () => { const r = rec.current; if (r) { r.onstop = null; if (r.state === "recording") r.stop(); r.stream.getTracks().forEach((t) => t.stop()); } }, []);
+  const start = async () => {
+    setError("");
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") return setError("Ce navigateur ne permet pas d'enregistrer la voix.");
+    setState("asking");
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const r = new MediaRecorder(stream, { audioBitsPerSecond: 24000 });
+      const chunks: Blob[] = [];
+      r.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+      r.onstop = () => {
+        stream.getTracks().forEach((t) => t.stop());
+        const length = Math.max(1, Math.round((Date.now() - started.current) / 1000));
+        const reader = new FileReader();
+        reader.onload = () => { const url = String(reader.result); setSec(length); setClip(url); setState("done"); done.current(length, url); };
+        reader.readAsDataURL(new Blob(chunks, { type: r.mimeType || "audio/webm" }));
+      };
+      rec.current = r;
+      started.current = Date.now();
+      setSec(0);
+      r.start();
+      setState("rec");
+    } catch {
+      setState("idle");
+      setError("Le micro n'est pas accessible. Autorisez-le dans votre navigateur, puis réessayez.");
+    }
+  };
   if (state === "done") {
     return (
       <div>
-        <AudioPlayer sec={Math.max(sec, 1)} />
-        <button onClick={() => { ref.current = 0; setSec(0); setState("idle"); onDone(0); }} className="mt-2 text-[14px] font-medium text-brand-600">Recommencer l'enregistrement</button>
+        <AudioPlayer sec={Math.max(sec, 1)} src={clip} />
+        <button onClick={() => { setSec(0); setClip(""); setState("idle"); onDone(0); }} className="mt-2 text-[14px] font-medium text-brand-600">Recommencer l'enregistrement</button>
       </div>
     );
   }
@@ -371,14 +442,16 @@ export function Recorder({ onDone, max = 120 }: { onDone: (sec: number) => void;
       </div>
       <div className="mt-2 font-display text-[26px] font-semibold tabular-nums text-brand-800">{mmss(sec)}</div>
       <button
-        onClick={() => { if (state === "idle") setState("rec"); else { setState("done"); onDone(Math.max(ref.current, 1)); } }}
-        className="relative mt-3 grid h-16 w-16 place-items-center rounded-full bg-brand-500 text-white transition active:scale-90"
-        aria-label={state === "idle" ? "Commencer l'enregistrement" : "Arrêter l'enregistrement"}
+        onClick={() => (state === "rec" ? stop() : state === "idle" && start())}
+        disabled={state === "asking"}
+        className="relative mt-3 grid h-16 w-16 place-items-center rounded-full bg-brand-500 text-white transition active:scale-90 disabled:opacity-60"
+        aria-label={state === "rec" ? "Arrêter l'enregistrement" : "Commencer l'enregistrement"}
       >
         {state === "rec" && <span className="absolute inset-0 animate-pulse-ring rounded-full bg-brand-400" />}
         <span className={cx("relative bg-white transition-all", state === "rec" ? "h-5 w-5 rounded-[5px]" : "h-6 w-6 rounded-full")} />
       </button>
-      <p className="mt-3 text-[13.5px] text-muted">{state === "idle" ? `Touchez pour enregistrer, ${Math.floor(max / 60)} min maximum` : "Enregistrement en cours. Touchez pour arrêter."}</p>
+      {error ? <p role="alert" className="mt-3 text-center text-[13.5px] leading-snug text-danger">{error}</p>
+        : <p className="mt-3 text-[13.5px] text-muted">{state === "rec" ? "Enregistrement en cours. Touchez pour arrêter." : state === "asking" ? "Autorisez le micro pour commencer." : `Touchez pour enregistrer, ${Math.floor(max / 60)} min maximum`}</p>}
     </div>
   );
 }

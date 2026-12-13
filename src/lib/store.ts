@@ -98,7 +98,7 @@ type Actions = {
   block: (id: string) => void;
   unblock: (id: string) => void;
   report: (kind: string, targetId: string, reason: string) => void;
-  addPost: (p: { kind: PostKind; text: string; image?: string; audioSec?: number; videoId?: string }) => void;
+  addPost: (p: { kind: PostKind; text: string; image?: string; audioSec?: number; audio?: string; videoId?: string }) => void;
   deletePost: (id: string) => void;
   react: (postId: string, key: string) => void;
   sharePost: (postId: string) => void;
@@ -106,7 +106,7 @@ type Actions = {
   addStory: (image: string, caption: string) => void;
   seeStory: (id: string) => void;
   prayerLeft: () => { ecrit: number; audio: number };
-  addPrayer: (kind: "ecrit" | "audio", text: string, audioSec?: number) => boolean;
+  addPrayer: (kind: "ecrit" | "audio", text: string, audioSec?: number, audio?: string) => boolean;
   support: (id: string) => void;
   rsvp: (eventId: string, tierId?: string, qty?: number) => void;
   cancelRsvp: (eventId: string) => void;
@@ -383,9 +383,9 @@ export const useStore = create<Store>()(
           const mine = s.prayers.filter((p) => p.authorId === "me" && new Date(p.at).getMonth() === n.getMonth() && new Date(p.at).getFullYear() === n.getFullYear());
           return { ecrit: PRAYER_QUOTA.ecrit - mine.filter((p) => p.kind === "ecrit").length, audio: PRAYER_QUOTA.audio - mine.filter((p) => p.kind === "audio").length };
         },
-        addPrayer: (kind, text, audioSec) => {
+        addPrayer: (kind, text, audioSec, audio) => {
           if (get().prayerLeft()[kind] <= 0) return false;
-          set((s) => ({ prayers: [{ id: uid(), authorId: "me", kind, text, audioSec, at: Date.now(), supports: 0, comments: [] }, ...s.prayers] }));
+          set((s) => ({ prayers: [{ id: uid(), authorId: "me", kind, text, audioSec, audio, at: Date.now(), supports: 0, comments: [] }, ...s.prayers] }));
           return true;
         },
         support: (id) => set((s) => ({ prayers: s.prayers.map((p) => (p.id === id ? { ...p, supported: !p.supported, supports: p.supports + (p.supported ? -1 : 1) } : p)) })),

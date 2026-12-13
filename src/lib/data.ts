@@ -91,11 +91,11 @@ export const COMMUNITY_ONLY = ["marthe", "jeanne", "aimee", "pasteur"];
 export type Comment = { id: string; authorId: string; text: string; at: number; replies?: Comment[] };
 export type PostKind = "texte" | "photo" | "temoignage" | "audio" | "video";
 export type Post = {
-  id: string; authorId: string; kind: PostKind; text: string; image?: string; audioSec?: number; videoId?: string;
+  id: string; authorId: string; kind: PostKind; text: string; image?: string; audioSec?: number; audio?: string; videoId?: string;
   at: number; reactions: Record<string, number>; myReaction?: string; comments: Comment[]; shares: number;
 };
 export type Story = { id: string; authorId: string; image: string; caption: string; at: number; seen?: boolean };
-export type Prayer = { id: string; authorId: string; kind: "ecrit" | "audio"; text: string; audioSec?: number; at: number; supports: number; supported?: boolean; comments: Comment[] };
+export type Prayer = { id: string; authorId: string; kind: "ecrit" | "audio"; text: string; audioSec?: number; audio?: string; at: number; supports: number; supported?: boolean; comments: Comment[] };
 
 export const REACTIONS = [
   { key: "amen", label: "Amen", emoji: "🙏" },
@@ -119,8 +119,8 @@ export function seedPosts(now: number): Post[] {
       text: "Répétition de la chorale des jeunes avant la messe de minuit. Ils sont prêts, et moi je n'ai plus de voix.",
       image: "/img/e/e8.jpg",
       comments: [{ id: "c3", authorId: "elie", text: "Force à la chorale ! On viendra de Ziguinchor vous écouter.", at: now - 2.4 * H }] },
-    { id: "p3", authorId: "pasteur", kind: "audio", at: now - 6 * H, shares: 21, reactions: { amen: 132, gloire: 40 }, audioSec: 94,
-      text: "Trois minutes pour celles et ceux qui attendent : l'attente n'est pas une salle vide, c'est un atelier.",
+    { id: "p3", authorId: "pasteur", kind: "audio", at: now - 6 * H, shares: 21, reactions: { amen: 132, gloire: 40 }, audioSec: 56,
+      text: "Une minute pour celles et ceux qui attendent : l'attente n'est pas une salle vide, c'est un atelier.",
       comments: [{ id: "c4", authorId: "naomi", text: "« Un atelier ». Je garde cette image, merci pasteur.", at: now - 5 * H }] },
     { id: "p4", authorId: "emmanuel", kind: "texte", at: now - 9 * H, shares: 2, reactions: { coeur: 18, amen: 11 },
       text: "Question sérieuse pour la communauté : vous priez comment à deux quand on vient de traditions différentes ? Elle est catholique, je suis évangélique, et on veut bien faire.",
@@ -150,7 +150,7 @@ export function seedPrayers(now: number): Prayer[] {
   return [
     { id: "pr1", authorId: "naomi", kind: "ecrit", at: now - 2 * H, supports: 38, text: "Ma mère entre à l'hôpital jeudi pour une opération du cœur. Priez pour l'équipe médicale et pour sa paix.",
       comments: [{ id: "pc1", authorId: "josue", text: "Je prie pour elle et pour les mains des chirurgiens. Courage Naomi.", at: now - 1.5 * H }] },
-    { id: "pr2", authorId: "samuel", kind: "audio", at: now - 8 * H, supports: 21, audioSec: 47, text: "Pour mon entreprise, et pour les six familles qui en dépendent.", comments: [] },
+    { id: "pr2", authorId: "samuel", kind: "audio", at: now - 8 * H, supports: 21, audioSec: 30, text: "Pour mon entreprise, et pour les six familles qui en dépendent.", comments: [] },
     { id: "pr3", authorId: "ruth", kind: "ecrit", at: now - 20 * H, supports: 64, text: "Examens du barreau dans deux semaines. Que le Seigneur me donne la mémoire, le calme et le sommeil.",
       comments: [{ id: "pc2", authorId: "marthe", text: "Tu réussiras. Dors, Il veille.", at: now - 18 * H }] },
     { id: "pr4", authorId: "daniel", kind: "ecrit", at: now - 30 * H, supports: 17, text: "Action de grâce : mon titre de séjour a été renouvelé après huit mois d'attente. Merci à ceux qui ont prié.", comments: [] },
@@ -356,6 +356,8 @@ export const BOOSTS = [
   { days: 10, price: 3000 },
 ];
 export const FREE_LIKES_PER_DAY = 10;
+/** Audios de démonstration, par identifiant de publication ou de prière. */
+export const SEED_AUDIO: Record<string, string> = { p3: "/audio/enseignement-attente.m4a", pr2: "/audio/priere-entreprise.m4a" };
 export const PRAYER_QUOTA = { ecrit: 3, audio: 2 };
 export const REFERRAL_GOAL = 3;
 
