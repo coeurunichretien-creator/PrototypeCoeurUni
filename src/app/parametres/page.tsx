@@ -17,7 +17,7 @@ const Section = ({ title, children, id }: { title: string; children: React.React
 
 const PRIVACY = [
   ["discoverable", "Apparaître dans les rencontres", "Désactivez pour faire une pause sans supprimer votre compte"],
-  ["showOnline", "Afficher quand je suis en ligne", ""],
+  ["showOnline", "Afficher quand je suis en ligne", "Si vous le masquez, vous ne voyez plus non plus qui est en ligne"],
   ["showCity", "Afficher ma ville", "Sinon, seul votre pays est visible"],
   ["friendRequests", "Recevoir des demandes d'ami", ""],
 ] as const;
@@ -40,7 +40,7 @@ export default function Parametres() {
         <Row icon={<EnvelopeSimple size={20} />} title={s.account?.email} sub={s.account?.provider === "email" ? "Adresse vérifiée" : `Compte ${s.account?.provider === "google" ? "Google" : "Apple"}`} />
         <Row icon={<UserCircle size={20} />} title="Modifier mon profil" onClick={() => router.push("/moi/modifier")} />
         <Row icon={<Crown size={20} />} title="Abonnement" sub={premium ? "Premium actif" : "Offre gratuite"} onClick={() => router.push("/premium")} />
-        <Row icon={<Globe size={20} />} title="Langue" sub={s.lang === "fr" ? "Français" : "English"} onClick={() => setSheet("lang")} />
+        <Row icon={<Globe size={20} />} title="Langue" sub="Français" onClick={() => setSheet("lang")} />
       </Section>
 
       <Section title="Confidentialité">
@@ -69,10 +69,10 @@ export default function Parametres() {
       <Sheet open={sheet === "lang"} onClose={() => setSheet("")} title="Langue">
         <div className="space-y-2">
           {([["fr", "Français"], ["en", "English"]] as const).map(([k, label]) => (
-            <button key={k} onClick={() => { s.setLang(k); setSheet(""); s.say(k === "fr" ? "Langue : français" : "Préférence enregistrée", "info"); }} className={cx("flex h-[52px] w-full items-center justify-between rounded-2xl border-2 px-4 text-[16px] font-medium", s.lang === k ? "border-brand-500 bg-brand-50" : "border-line")}>{label}{s.lang === k && <span className="h-2.5 w-2.5 rounded-full bg-brand-500" />}</button>
+            <button key={k} disabled={k !== "fr"} onClick={() => { s.setLang("fr"); setSheet(""); }} className={cx("flex h-[52px] w-full items-center justify-between rounded-2xl border-2 px-4 text-[16px] font-medium", k === "fr" ? "border-brand-500 bg-brand-50" : "border-line text-faint")}>{label}{k === "fr" ? <span className="h-2.5 w-2.5 rounded-full bg-brand-500" /> : <span className="rounded-full bg-mist px-2.5 py-1 text-[12.5px] font-medium text-muted">Bientôt disponible</span>}</button>
           ))}
         </div>
-        <p className="mt-3 text-[13.5px] leading-relaxed text-muted">Le prototype est présenté en français. La traduction anglaise fait partie du développement de la version 1.</p>
+        <p className="mt-3 text-[13.5px] leading-relaxed text-muted">L'anglais arrivera avec l'application. Le prototype est présenté en français.</p>
       </Sheet>
 
       <Sheet open={sheet === "blocked"} onClose={() => setSheet("")} title="Membres bloqués">

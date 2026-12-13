@@ -23,7 +23,7 @@ export default function Inscription() {
     e.preventDefault();
     setTried(true);
     if (emailErr || pwdErr || pwd2Err || !ok) return;
-    if (!signUp(email.trim(), "email")) setTaken(true);
+    if (!signUp(email.trim(), "email", pwd)) setTaken(true);
   };
   return (
     <div className="min-h-full bg-white">

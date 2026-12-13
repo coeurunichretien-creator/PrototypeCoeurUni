@@ -16,7 +16,7 @@ export function SocialButtons({ mode }: { mode: "in" | "up" }) {
     timer.current = setTimeout(() => {
       const name = provider === "google" ? "Google" : "Apple";
       const email = provider === "google" ? "vous@gmail.com" : "vous@icloud.com";
-      if (signIn(email)) return say(`Connexion avec ${name} réussie`);
+      if (signIn(email) === "ok") return say(`Connexion avec ${name} réussie`);
       if (mode === "in") {
         setBusy(false);
         setProvider(null);

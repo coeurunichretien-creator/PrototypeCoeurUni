@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, DotsThreeVertical, Flag, HeartBreak, Keyboard, PaperPlaneRight, Paperclip, Play, Smiley, UserCircle, X } from "@phosphor-icons/react";
+import { ArrowLeft, DotsThreeVertical, Flag, HeartBreak, Keyboard, PaperPlaneRight, ImageSquare, Smiley, UserCircle, X } from "@phosphor-icons/react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -8,16 +8,11 @@ import { MemberMenu } from "@/components/shared";
 import { Btn, Certified, IconBtn, Portrait, Row, Sheet } from "@/components/ui";
 import { byId } from "@/lib/data";
 import { useStore, type Message } from "@/lib/store";
-import { clock, cx, emojiOnly, mmss, readImage, readVideo } from "@/lib/utils";
+import { clock, cx, emojiOnly, readImage } from "@/lib/utils";
 
 const STARTERS = ["Quel verset t'accompagne en ce moment ?", "Comment as-tu rencontré la foi ?", "À quoi ressemble ton dimanche idéal ?"];
 
 const EMOJIS = "😊 😄 😂 🥰 😍 😘 😇 🤗 😉 😅 🙂 🤔 😌 😢 😭 😮 🙏 🙌 👏 👍 🤝 💪 ✨ 🔥 🎉 🌹 💐 ☀️ 🌙 ⭐ ❤️ 💜 💛 🤍 💕 💖 ✝️ ⛪ 📖 🕊️ 🎶 🎁 ☕ 🍽️ ✈️ 🏠 📷 👋".split(" ");
-
-/** Les vidéos envoyées ne sont pas stockées dans le navigateur : elles restent lisibles le temps de la session. */
-const clips = new Map<string, string>();
-
-type Draft = { kind: "image"; src: string } | { kind: "video"; poster: string; sec: number; url: string };
 
 export default function Chat() {
   const { id } = useParams<{ id: string }>();
@@ -25,10 +20,11 @@ export default function Chat() {
   const m = byId(id);
   const messages = useStore((s) => s.chats[id]) ?? [];
   const typing = useStore((s) => !!s.typing[id]);
+  const seeOnline = useStore((s) => s.privacy.showOnline);
   const matched = useStore((s) => s.matches.some((x) => x.memberId === id));
   const { sendMessage, openChat, unmatch, say } = useStore.getState();
   const [text, setText] = useState("");
-  const [draft, setDraft] = useState<Draft | null>(null);
+  const [draft, setDraft] = useState<string | null>(null);
   const [emojis, setEmojis] = useState(false);
   const [view, setView] = useState<Message | null>(null);
   const [reading, setReading] = useState(false);
@@ -46,24 +42,16 @@ export default function Chat() {
 
   const send = (t = text) => {
     if (!t.trim() && !draft) return;
-    const mid = sendMessage(id, t.trim(), draft ? (draft.kind === "image" ? { image: draft.src } : { video: { poster: draft.poster, sec: draft.sec } }) : undefined);
-    if (draft?.kind === "video") clips.set(mid, draft.url);
+    sendMessage(id, t.trim(), draft ? { image: draft } : undefined);
     setText("");
     setDraft(null);
   };
   const attach = async (file?: File) => {
     if (!file) return;
     setReading(true);
-    if (file.type.startsWith("video/")) {
-      const v = await readVideo(file);
-      if (!v) say("Cette vidéo n'a pas pu être lue. Essayez un fichier MP4.", "warn");
-      else if (v.sec > 60) { URL.revokeObjectURL(v.url); say("La vidéo dépasse 60 secondes. Choisissez-en une plus courte.", "warn"); }
-      else setDraft({ kind: "video", ...v });
-    } else {
-      const src = await readImage(file, 720);
-      if (src) setDraft({ kind: "image", src });
-      else say("Ce fichier n'est pas une image lisible.", "warn");
-    }
+    const src = await readImage(file, 720);
+    if (src) setDraft(src);
+    else say("Ce fichier n'est pas une image lisible.", "warn");
     setReading(false);
   };
   const addEmoji = (e: string) => {
@@ -82,7 +70,7 @@ export default function Chat() {
           <Portrait who={m} size={40} />
           <span className="min-w-0">
             <span className="flex items-center gap-1 text-[16.5px] font-semibold"><span className="truncate">{m.firstName}</span>{m.certified && <Certified size={15} />}</span>
-            <span className={cx("block text-[12.5px]", typing ? "font-medium text-brand-600" : "text-muted")}>{typing ? "écrit…" : m.online ? "En ligne" : `${m.city}, ${m.country}`}</span>
+            <span className={cx("block text-[12.5px]", typing ? "font-medium text-brand-600" : "text-muted")}>{typing ? "écrit…" : m.online && seeOnline ? "En ligne" : `${m.city}, ${m.country}`}</span>
           </span>
         </Link>
         <IconBtn label="Options de la conversation" onClick={() => setMenu(true)}><DotsThreeVertical size={22} weight="bold" /></IconBtn>
@@ -93,7 +81,7 @@ export default function Chat() {
           <div className="flex justify-center"><Portrait who={m} size={76} ring="story" /></div>
           <p className="mt-2.5 text-[14.5px] leading-snug text-muted">Vous avez matché avec <span className="font-semibold text-ink">{m.firstName}</span>. Restez vous-même, et ne partagez jamais d'argent ni de coordonnées bancaires.</p>
         </div>
-        {messages.map((msg, i) => {
+        {messages.filter((x) => x.text || x.image).map((msg, i, messages) => {
           const day = new Date(msg.at).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
           const showDay = day !== lastDay;
           lastDay = day;
@@ -103,13 +91,11 @@ export default function Chat() {
             <div key={msg.id}>
               {showDay && <div className="my-3 text-center text-[12.5px] font-medium first-letter:uppercase text-faint">{day}</div>}
               <div className={cx("flex", mine ? "justify-end" : "justify-start", tail ? "mb-2.5" : "mb-0.5")}>
-                {msg.image || msg.video ? (
+                {msg.image ? (
                   <div className={cx("max-w-[72%] overflow-hidden rounded-[22px]", mine ? "bg-brand-500 text-white" : "bg-white text-ink shadow-soft", tail && (mine ? "rounded-br-md" : "rounded-bl-md"))}>
-                    <button onClick={() => setView(msg)} aria-label={msg.image ? "Agrandir la photo" : `Lire la vidéo, ${mmss(msg.video!.sec)}`} className="relative block w-full">
+                    <button onClick={() => setView(msg)} aria-label="Agrandir la photo" className="relative block w-full">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={msg.image ?? msg.video!.poster} alt="" className="max-h-[300px] min-h-[120px] w-full min-w-[160px] object-cover" />
-                      {msg.video && <span className="absolute inset-0 grid place-items-center bg-black/15"><span className="grid h-12 w-12 place-items-center rounded-full bg-white/95 text-brand-600"><Play size={22} weight="fill" /></span></span>}
-                      {msg.video && <span className="absolute bottom-2 left-2 rounded-full bg-black/60 px-2 py-0.5 text-[12px] font-medium tabular-nums text-white">{mmss(msg.video.sec)}</span>}
+                      <img src={msg.image} alt="" className="max-h-[300px] min-h-[120px] w-full min-w-[160px] object-cover" />
                       {!msg.text && tail && <span className="absolute bottom-2 right-2 rounded-full bg-black/55 px-2 py-0.5 text-[11px] text-white">{clock(msg.at)}</span>}
                     </button>
                     {msg.text && <div className="px-4 py-2.5 text-[16px] leading-snug">{msg.text}{tail && <span className={cx("ml-2 inline-block translate-y-0.5 text-[11px]", mine ? "text-white/70" : "text-faint")}>{clock(msg.at)}</span>}</div>}
@@ -146,17 +132,16 @@ export default function Chat() {
             {draft ? (
               <span className="relative">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={draft.kind === "image" ? draft.src : draft.poster} alt="" className="h-[72px] w-[72px] rounded-2xl object-cover" />
-                {draft.kind === "video" && <span className="absolute inset-0 grid place-items-center"><span className="grid h-7 w-7 place-items-center rounded-full bg-white/95 text-brand-600"><Play size={13} weight="fill" /></span></span>}
-                <button aria-label="Retirer la pièce jointe" onClick={() => { if (draft.kind === "video") URL.revokeObjectURL(draft.url); setDraft(null); }} className="absolute -right-2 -top-2 grid h-7 w-7 place-items-center rounded-full bg-ink text-white ring-2 ring-white"><X size={13} weight="bold" /></button>
+                <img src={draft} alt="" className="h-[72px] w-[72px] rounded-2xl object-cover" />
+                <button aria-label="Retirer la photo" onClick={() => setDraft(null)} className="absolute -right-2 -top-2 grid h-7 w-7 place-items-center rounded-full bg-ink text-white ring-2 ring-white"><X size={13} weight="bold" /></button>
               </span>
             ) : <span className="grid h-[72px] w-[72px] place-items-center rounded-2xl bg-mist"><span className="h-5 w-5 animate-spin rounded-full border-2 border-brand-200 border-t-brand-500" /></span>}
-            <span className="text-[14px] text-muted">{reading ? "Préparation…" : draft?.kind === "video" ? `Vidéo, ${mmss(draft.sec)}. Ajoutez un message si vous voulez.` : "Photo prête. Ajoutez un message si vous voulez."}</span>
+            <span className="text-[14px] text-muted">{reading ? "Préparation…" : "Photo prête. Ajoutez un message si vous voulez."}</span>
           </div>
         )}
         <div className={cx("flex items-end gap-1.5 px-2 pt-2.5", emojis ? "pb-2" : "pb-3 safe-b")}>
-          <input ref={picker} type="file" accept="image/*,video/*" hidden onChange={(e) => { attach(e.target.files?.[0]); e.target.value = ""; }} />
-          <button aria-label="Joindre une photo ou une vidéo" onClick={() => picker.current?.click()} className="grid h-[46px] w-10 shrink-0 place-items-center rounded-full text-brand-600 transition active:scale-90"><Paperclip size={24} /></button>
+          <input ref={picker} type="file" accept="image/*" hidden onChange={(e) => { attach(e.target.files?.[0]); e.target.value = ""; }} />
+          <button aria-label="Envoyer une photo" onClick={() => picker.current?.click()} className="grid h-[46px] w-10 shrink-0 place-items-center rounded-full text-brand-600 transition active:scale-90"><ImageSquare size={25} /></button>
           <div className="flex min-w-0 flex-1 items-end rounded-[23px] bg-mist focus-within:ring-2 focus-within:ring-brand-300">
             <textarea ref={field} rows={1} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }} placeholder={`Écrire à ${m.firstName}`} aria-label={`Votre message à ${m.firstName}`} maxLength={1000} className="max-h-28 min-h-[46px] min-w-0 flex-1 resize-none bg-transparent py-[11px] pl-4 text-[16px] outline-none placeholder:text-faint" />
             <button aria-label={emojis ? "Fermer les emojis" : "Ajouter un emoji"} aria-expanded={emojis} onClick={() => setEmojis(!emojis)} className={cx("grid h-[46px] w-11 shrink-0 place-items-center rounded-full transition active:scale-90", emojis ? "text-brand-600" : "text-muted")}>{emojis ? <Keyboard size={23} /> : <Smiley size={24} />}</button>
@@ -171,24 +156,14 @@ export default function Chat() {
       </div>
 
       {view && (
-        <div role="dialog" aria-modal aria-label={view.image ? "Photo" : "Vidéo"} className="fixed inset-0 z-50 flex animate-fade flex-col bg-black">
+        <div role="dialog" aria-modal aria-label="Photo" className="fixed inset-0 z-50 flex animate-fade flex-col bg-black">
           <div className="flex h-14 shrink-0 items-center justify-between px-2 text-white">
             <button aria-label="Fermer" onClick={() => setView(null)} className="grid h-11 w-11 place-items-center rounded-full"><X size={24} /></button>
             <span className="pr-4 text-[14px] text-white/75">{view.from === "me" ? "Vous" : m.firstName}, {clock(view.at)}</span>
           </div>
           <div className="flex min-h-0 flex-1 items-center justify-center" onClick={() => setView(null)}>
-            {view.image ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={view.image} alt="" className="max-h-full max-w-full object-contain" onClick={(e) => e.stopPropagation()} />
-            ) : clips.has(view.id) ? (
-              <video src={clips.get(view.id)} poster={view.video!.poster} controls autoPlay playsInline className="max-h-full max-w-full" onClick={(e) => e.stopPropagation()} />
-            ) : (
-              <div className="px-8 text-center">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={view.video!.poster} alt="" className="mx-auto max-h-[46vh] rounded-2xl object-contain opacity-80" />
-                <p className="mt-5 text-[15px] leading-relaxed text-white/80">Dans ce prototype, une vidéo reste lisible tant que la page n'a pas été rechargée. Dans l'application, elle sera conservée dans la conversation.</p>
-              </div>
-            )}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={view.image} alt="" className="max-h-full max-w-full object-contain" onClick={(e) => e.stopPropagation()} />
           </div>
           {view.text && <p className="shrink-0 px-5 pb-6 pt-3 text-center text-[15.5px] text-white">{view.text}</p>}
         </div>

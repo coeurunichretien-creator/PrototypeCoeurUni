@@ -15,7 +15,10 @@ export default function Connexion() {
     e.preventDefault();
     if (!/^\S+@\S+\.\S+$/.test(email.trim())) return setError("Saisissez une adresse e-mail valide.");
     if (pwd.length < 8) return setError("Le mot de passe contient au moins 8 caractères.");
-    if (!signIn(email)) setError("Aucun compte ne correspond à cet e-mail sur cet appareil. Créez un compte, ou utilisez le compte de démonstration depuis l'écran d'accueil.");
+    const r = signIn(email, pwd);
+    if (r === "wrong") setError("Le mot de passe est incorrect. Réessayez, ou choisissez-en un nouveau avec « Mot de passe oublié ».");
+    if (r === "social") setError("Ce compte a été créé avec Google ou Apple. Utilisez le bouton correspondant ci-dessous.");
+    if (r === "none") setError("Aucun compte ne correspond à cet e-mail sur cet appareil. Créez un compte, ou utilisez le compte de démonstration depuis l'écran d'accueil.");
   };
   return (
     <div className="min-h-full bg-white">

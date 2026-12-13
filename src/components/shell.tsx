@@ -156,6 +156,7 @@ function DemoPanel() {
     { Icon: Heart, label: "Recevoir un like", run: () => s.demoIncomingLike() },
     { Icon: UserPlus, label: "Valider un filleul", run: () => { s.addReferral(); s.say("Un filleul a rejoint CoeurUni avec votre code"); } },
     { Icon: Crown, label: premium ? "Repasser en gratuit" : "Activer Premium", run: () => { useStore.setState({ premiumUntil: premium ? 0 : Date.now() + 30 * 864e5, premiumPlan: premium ? "" : "m1", autoRenew: !premium }); s.say(premium ? "Compte repassé en offre gratuite" : "Premium activé pour la démo"); } },
+    ...(premium ? [{ Icon: Crown, label: "Simuler l'échéance Premium", run: () => useStore.setState({ premiumUntil: Date.now() - 1000 }) }] : []),
     { Icon: HandsPraying, label: "Vider mes quotas de likes", run: () => { useStore.setState({ likeDay: new Date().toDateString(), likeCount: 10 }); s.say("Quota de likes du jour atteint", "info"); } },
   ];
   return (

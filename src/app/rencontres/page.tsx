@@ -13,6 +13,7 @@ import { cx } from "@/lib/utils";
 
 function ProfileCard({ m, me, style, onInfo, stamp }: { m: Member; me: Me; style?: React.CSSProperties; onInfo?: () => void; stamp?: number }) {
   const common = commonPoints(me, m);
+  const seeOnline = useStore((s) => s.privacy.showOnline);
   return (
     <div className="absolute inset-0 overflow-hidden rounded-[30px] bg-brand-900 shadow-float" style={style}>
       {m.photo ? (
@@ -22,7 +23,7 @@ function ProfileCard({ m, me, style, onInfo, stamp }: { m: Member; me: Me; style
         <AvatarArt n={m.avatar ?? 1} className="h-full w-full" />
       )}
       <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-brand-900 via-brand-900/25 to-transparent" />
-      {m.online && <span className="absolute left-4 top-4 flex items-center gap-1.5 rounded-full bg-white/90 px-3 py-1.5 text-[12.5px] font-semibold text-ink"><span className="h-2 w-2 rounded-full bg-ok" />En ligne</span>}
+      {m.online && seeOnline && <span className="absolute left-4 top-4 flex items-center gap-1.5 rounded-full bg-white/90 px-3 py-1.5 text-[12.5px] font-semibold text-ink"><span className="h-2 w-2 rounded-full bg-ok" />En ligne</span>}
       {!!stamp && Math.abs(stamp) > 0.15 && (
         <span className={cx("absolute top-8 rounded-2xl border-4 px-4 py-1.5 font-display text-[26px] font-bold", stamp > 0 ? "left-6 -rotate-12 border-white bg-brand-500 text-white" : "right-6 rotate-12 border-white text-white")} style={{ opacity: Math.min(1, Math.abs(stamp) * 1.6) }}>{stamp > 0 ? "J'aime" : "Passer"}</span>
       )}
@@ -75,7 +76,7 @@ function FilterSheet({ open, onClose }: { open: boolean; onClose: () => void }) 
           <div className="flex items-center gap-2 text-gold-700"><Crown size={20} weight="fill" /><span className="text-[15px] font-semibold">Filtres avancés Premium</span>{!premium && <Lock size={15} className="ml-auto" />}</div>
           <div className="mt-3 space-y-3.5">
             <div className="flex items-center justify-between gap-3"><span className="text-[15px]">Comptes certifiés uniquement</span><Toggle label="Comptes certifiés uniquement" on={premium && f.certifiedOnly} onChange={(v) => lock(() => up({ certifiedOnly: v }))} /></div>
-            <div className="flex items-center justify-between gap-3"><span className="text-[15px]">En ligne en ce moment</span><Toggle label="En ligne en ce moment" on={premium && f.onlineOnly} onChange={(v) => lock(() => up({ onlineOnly: v }))} /></div>
+            <div className="flex items-center justify-between gap-3"><span className="text-[15px]">En ligne en ce moment</span><Toggle label="En ligne en ce moment" on={premium && f.onlineOnly} onChange={(v) => lock(() => (useStore.getState().privacy.showOnline ? up({ onlineOnly: v }) : useStore.getState().say("Ce filtre demande d'afficher votre propre statut en ligne (Paramètres, Confidentialité).", "info")))} /></div>
             <div className="flex items-center justify-between gap-3"><span className="text-[15px]">Pratique chaque semaine</span><Toggle label="Pratique chaque semaine" on={premium && !!f.practice} onChange={(v) => lock(() => up({ practice: v ? PRACTICES[0] : "" }))} /></div>
           </div>
           {!premium && <p className="mt-3 text-[13px] text-gold-700">Touchez un filtre pour découvrir Premium.</p>}

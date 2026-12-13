@@ -15,7 +15,8 @@ Puis ouvrir http://localhost:3000. Sur ordinateur, l'application s'affiche dans 
 
 - L'écran d'accueil propose deux comptes de démonstration déjà remplis (David ou Marie).
 - Pour une inscription par e-mail, le code de vérification est `123456`.
-- Sur un écran large (1280 px et plus), le panneau « Outils de démonstration » permet de recevoir un like, valider un filleul, activer Premium, vider les quotas ou tout réinitialiser.
+- Après une déconnexion, le compte de démonstration se rouvre avec `demo@coeuruni.app` et le mot de passe `demo1234`.
+- Sur un écran large (1280 px et plus), le panneau « Outils de démonstration » permet de recevoir un like, valider un filleul, activer Premium, simuler l'échéance de l'abonnement, vider les quotas ou tout réinitialiser.
 - Des likes, commentaires, soutiens de prière et demandes d'ami arrivent tout seuls pendant la navigation.
 
 ## Ce qui est simulé

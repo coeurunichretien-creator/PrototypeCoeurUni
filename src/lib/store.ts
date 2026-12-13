@@ -17,7 +17,7 @@ export type Me = {
 
 export type NotifType = "like" | "match" | "message" | "comment" | "ami" | "recompense" | "priere" | "evenement" | "compte";
 export type Notif = { id: string; type: NotifType; title: string; text: string; at: number; read: boolean; href: string; actorId?: string };
-export type MessageMedia = { image?: string; video?: { poster: string; sec: number } };
+export type MessageMedia = { image?: string };
 export type Message = { id: string; from: "me" | "them"; text: string; at: number } & MessageMedia;
 export type Match = { memberId: string; at: number };
 export type Filters = { country: string; city: string; ageMin: number; ageMax: number; confession: string; intent: string; certifiedOnly: boolean; onlineOnly: boolean; practice: string };
@@ -34,7 +34,7 @@ export const NOTIF_LABELS: Record<NotifType, string> = {
 
 type Data = {
   seededAt: number;
-  account: { email: string; provider: "email" | "google" | "apple"; verified: boolean } | null;
+  account: { email: string; provider: "email" | "google" | "apple"; verified: boolean; pass?: string } | null;
   loggedIn: boolean;
   me: Me | null;
   certification: "none" | "pending" | "certified";
@@ -72,9 +72,11 @@ type Transient = {
 };
 
 type Actions = {
-  signUp: (email: string, provider: "email" | "google" | "apple") => boolean;
+  signUp: (email: string, provider: "email" | "google" | "apple", password?: string) => boolean;
   verifyEmail: () => void;
-  signIn: (email: string) => boolean;
+  /** Sans mot de passe : connexion Google ou Apple. "social" : le compte existe mais a été créé avec Google ou Apple. */
+  signIn: (email: string, password?: string) => "ok" | "none" | "wrong" | "social";
+  resetPassword: (email: string, password: string) => boolean;
   signOut: () => void;
   deleteAccount: () => void;
   resetAll: () => void;
@@ -146,6 +148,18 @@ function blank(): Data {
   };
 }
 
+export const DEMO_PASSWORD = "demo1234";
+
+/** Empreinte du mot de passe : il n'est jamais gardé en clair, même dans le prototype. L'application le hachera côté serveur. */
+function digest(password: string): string {
+  let a = 0x811c9dc5, b = 0x01000193;
+  for (const ch of `coeuruni:${password}`) {
+    a = Math.imul(a ^ ch.charCodeAt(0), 0x01000193) >>> 0;
+    b = Math.imul(b + ch.charCodeAt(0), 0x85ebca6b) >>> 0;
+  }
+  return a.toString(16).padStart(8, "0") + b.toString(16).padStart(8, "0");
+}
+
 export const pool = (gender: Gender) => MEMBERS.filter((m) => m.gender !== gender && !COMMUNITY_ONLY.includes(m.id));
 
 /** État de départ une fois le profil créé : quelques likes reçus, un Match, des amis. */
@@ -196,6 +210,22 @@ export const useStore = create<Store>()(
         notify({ type: "match", title: "Nouveau Match", text: `${m.firstName} et vous avez un intérêt réciproque.`, href: `/messages/${id}`, actorId: id }, reveal);
         set((st) => ({ queue: [...st.queue, { id: uid(), kind: "firstMessage", at: Date.now() + 22_000, memberId: id }] }));
       };
+      /** À l'échéance, l'abonnement est prolongé de sa durée si le renouvellement est actif ; sinon le compte repasse en gratuit. */
+      const renewPremium = () => {
+        const s = get();
+        const now = Date.now();
+        if (!s.premiumUntil || s.premiumUntil > now) return;
+        const plan = PREMIUM_PLANS.find((p) => p.id === s.premiumPlan);
+        if (s.autoRenew && plan) {
+          let until = s.premiumUntil;
+          while (until <= now) until += plan.months * 30 * 864e5;
+          set({ premiumUntil: until });
+          notify({ type: "compte", title: "Premium renouvelé", text: `Votre abonnement ${plan.label} a été renouvelé : ${plan.price.toLocaleString("fr-FR")} FCFA débités. Prochaine échéance le ${new Date(until).toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}.`, href: "/premium" });
+        } else {
+          set({ premiumUntil: 0, premiumPlan: "", autoRenew: false, filters: { ...s.filters, certifiedOnly: false, onlineOnly: false, practice: DEFAULT_FILTERS.practice } });
+          notify({ type: "compte", title: "Votre Premium est terminé", text: "Vous êtes de nouveau en offre gratuite. Vos Matchs et vos conversations sont conservés.", href: "/premium" });
+        }
+      };
       const receive = (memberId: string, text: string, activeChat: string | null) => {
         const s = get();
         if (s.blocked.includes(memberId) || !s.matches.some((m) => m.memberId === memberId)) return;
@@ -224,17 +254,27 @@ export const useStore = create<Store>()(
         clearToast: () => set({ toast: null }),
         clearBanner: () => set({ banner: null }),
 
-        signUp: (email, provider) => {
+        signUp: (email, provider, password) => {
           // Un compte existe déjà avec cette adresse : on ne l'écrase pas.
           if (get().account?.email.toLowerCase() === email.trim().toLowerCase()) return false;
-          set({ ...blank(), account: { email: email.trim(), provider, verified: provider !== "email" }, loggedIn: true });
+          set({ ...blank(), account: { email: email.trim(), provider, verified: provider !== "email", pass: password ? digest(password) : undefined }, loggedIn: true });
           return true;
         },
         verifyEmail: () => set((s) => ({ account: s.account && { ...s.account, verified: true } })),
-        signIn: (email) => {
+        signIn: (email, password) => {
           const a = get().account;
-          if (!a || a.email.toLowerCase() !== email.trim().toLowerCase()) return false;
-          set({ loggedIn: true });
+          if (!a || a.email.toLowerCase() !== email.trim().toLowerCase()) return "none";
+          if (password === undefined) { if (a.provider === "email") return "none"; }
+          else if (a.provider !== "email") return "social";
+          else if (a.pass && a.pass !== digest(password)) return "wrong";
+          // Compte créé avant la vérification du mot de passe : le premier mot de passe saisi devient le sien.
+          set({ loggedIn: true, ...(password !== undefined && !a.pass ? { account: { ...a, pass: digest(password) } } : {}) });
+          return "ok";
+        },
+        resetPassword: (email, password) => {
+          const a = get().account;
+          if (!a || a.provider !== "email" || a.email.toLowerCase() !== email.trim().toLowerCase()) return false;
+          set({ account: { ...a, pass: digest(password) } });
           return true;
         },
         signOut: () => set({ loggedIn: false, banner: null, matchReveal: null }),
@@ -246,7 +286,7 @@ export const useStore = create<Store>()(
           const me: Me = gender === "homme"
             ? { firstName: "David", lastName: "Sarr", gender, birth: "1994-03-18", country: "Sénégal", city: "Dakar", job: "Ingénieur", bio: "Dakarois, choriste à mes heures. Je cherche une femme de foi avec qui avancer, simplement et sérieusement.", photo: "/img/p/m5.jpg", confession: "Catholique", practice: "Chaque semaine à l'église", church: "Paroisse Saint-Joseph de Médina", intent: "Mariage", timeline: "D'ici 2 ans", expectations: ["Prier ensemble", "Fonder une famille", "Dialogue et écoute"], interests: ["Chorale", "Sport", "Voyages", "Lecture biblique"] }
             : { firstName: "Marie", lastName: "Gomis", gender, birth: "1996-07-02", country: "Sénégal", city: "Dakar", job: "Enseignante", bio: "Enseignante, grande sœur de quatre. Je cherche un homme droit, qui prie et qui sait rire.", photo: "/img/p/f6.jpg", confession: "Catholique", practice: "Chaque semaine à l'église", church: "Paroisse Saint-Joseph de Médina", intent: "Mariage", timeline: "D'ici 2 ans", expectations: ["Prier ensemble", "Fonder une famille", "Fidélité"], interests: ["Chorale", "Cuisine", "Voyages", "Lecture biblique"] };
-          set({ ...blank(), account: { email: "demo@coeuruni.app", provider: "email", verified: true }, loggedIn: true, me, ...seedRelations(me, now) });
+          set({ ...blank(), account: { email: "demo@coeuruni.app", provider: "email", verified: true, pass: digest(DEMO_PASSWORD) }, loggedIn: true, me, ...seedRelations(me, now) });
         },
 
         completeProfile: (me) => set({ me, ...seedRelations(me, Date.now()) }),
@@ -409,7 +449,8 @@ export const useStore = create<Store>()(
         readNotif: (id) => set((s) => ({ notifs: s.notifs.map((n) => (n.id === id ? { ...n, read: true } : n)) })),
         readAllNotifs: () => set((s) => ({ notifs: s.notifs.map((n) => ({ ...n, read: true })) })),
         setNotifPref: (t, v) => set((s) => ({ notifPrefs: { ...s.notifPrefs, [t]: v } })),
-        setPrivacy: (k, v) => set((s) => ({ privacy: { ...s.privacy, [k]: v } })),
+        // Statut en ligne réciproque : qui masque le sien ne voit plus celui des autres, donc plus de filtre « en ligne ».
+        setPrivacy: (k, v) => set((s) => ({ privacy: { ...s.privacy, [k]: v }, ...(k === "showOnline" && !v ? { filters: { ...s.filters, onlineOnly: false } } : {}) })),
         setLang: (lang) => set({ lang }),
 
         demoIncomingLike: () => {
@@ -428,6 +469,7 @@ export const useStore = create<Store>()(
           const s = get();
           if (!s.loggedIn || !s.me) return;
           const now = Date.now();
+          if (s.premiumUntil && s.premiumUntil <= now) renewPremium();
           const due = s.queue.filter((q) => q.at <= now);
           if (due.length) {
             set({ queue: s.queue.filter((q) => q.at > now) });
@@ -439,7 +481,7 @@ export const useStore = create<Store>()(
                 const thread = get().chats[id] ?? [];
                 const n = thread.filter((m) => m.from === "them").length;
                 const last = thread.at(-1);
-                const media = last?.from === "me" && !last.text ? (last.image ? "Merci pour la photo, elle me fait sourire 😊 Elle a été prise où ?" : last.video ? "Je viens de regarder ta vidéo, merci de la partager 🙏 Raconte-moi !" : null) : null;
+                const media = last?.from === "me" && !last.text && last.image ? "Merci pour la photo, elle me fait sourire 😊 Elle a été prise où ?" : null;
                 receive(id, media ?? AUTO_REPLIES[n % AUTO_REPLIES.length], activeChat);
               }
               if (q.kind === "firstMessage" && get().matches.some((m) => m.memberId === id) && !(get().chats[id]?.length)) {
@@ -494,6 +536,7 @@ export const useStore = create<Store>()(
 
         /** Garde la démo vivante après plusieurs jours : stories et dates d'événements sont recalées. */
         refreshTime: () => {
+          renewPremium();
           const s = get();
           const now = Date.now();
           const D = 864e5;

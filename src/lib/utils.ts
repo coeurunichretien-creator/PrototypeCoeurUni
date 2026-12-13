@@ -82,32 +82,6 @@ export function fileToDataUrl(file: File, max = 900): Promise<string> {
 /** Comme fileToDataUrl, mais renvoie null si le fichier n'est pas une image lisible. */
 export const readImage = (file: File, max?: number) => fileToDataUrl(file, max).catch(() => null);
 
-/** Lit une vidéo choisie par l'utilisateur : image d'aperçu, durée et adresse de lecture pour la session. */
-export function readVideo(file: File, max = 480): Promise<{ poster: string; sec: number; url: string } | null> {
-  return new Promise((resolve) => {
-    const url = URL.createObjectURL(file);
-    const v = document.createElement("video");
-    const fail = () => { URL.revokeObjectURL(url); resolve(null); };
-    const timer = setTimeout(fail, 8000);
-    v.muted = true;
-    v.playsInline = true;
-    v.preload = "auto";
-    v.onerror = () => { clearTimeout(timer); fail(); };
-    v.onloadeddata = () => { v.currentTime = Math.min(0.6, (v.duration || 1) / 2); };
-    v.onseeked = () => {
-      clearTimeout(timer);
-      if (!v.videoWidth) return fail();
-      const r = Math.min(1, max / Math.max(v.videoWidth, v.videoHeight));
-      const c = document.createElement("canvas");
-      c.width = Math.round(v.videoWidth * r);
-      c.height = Math.round(v.videoHeight * r);
-      c.getContext("2d")!.drawImage(v, 0, 0, c.width, c.height);
-      resolve({ poster: c.toDataURL("image/jpeg", 0.7), sec: Math.round(v.duration || 0), url });
-    };
-    v.src = url;
-  });
-}
-
 /** Vrai si le texte ne contient qu'un à trois emojis : on les affiche alors en grand, sans bulle. */
 const EMOJI_ONLY = new RegExp("^(?:\\p{Extended_Pictographic}(?:\\uFE0F|\\u200D\\p{Extended_Pictographic}|[\\u{1F3FB}-\\u{1F3FF}])*\\s*){1,3}$", "u");
 export const emojiOnly = (t: string) => EMOJI_ONLY.test(t.trim());
