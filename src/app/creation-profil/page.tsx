@@ -104,7 +104,7 @@ export default function CreationProfil() {
           {step === 5 && (
             <>
               <div>
-                <Area label="Présentation" rows={5} maxLength={TEXT.bio} value={me.bio} onChange={(e) => up({ bio: e.target.value })} placeholder="Ce qui me fait rire, ce que je fais le dimanche, ce que j'espère construire…" />
+                <Area grow label="Présentation" rows={5} maxLength={TEXT.bio} value={me.bio} onChange={(e) => up({ bio: e.target.value })} placeholder="Ce qui me fait rire, ce que je fais le dimanche, ce que j'espère construire…" />
                 <p className={cx("mt-1.5 text-right text-[13px] tabular-nums", me.bio.trim().length < 30 ? "text-muted" : "text-ok")}>{me.bio.trim().length < 30 ? `Encore ${30 - me.bio.trim().length} caractères` : `${me.bio.length}/400`}</p>
               </div>
               <div><span className="mb-2 block text-[14px] font-medium">Centres d'intérêt</span><MultiChips options={INTERESTS} value={me.interests} onChange={(interests) => up({ interests })} max={5} /><p className="mt-2 text-[13px] text-muted">De 2 à 5 choix.</p></div>

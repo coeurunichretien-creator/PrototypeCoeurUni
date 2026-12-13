@@ -50,12 +50,13 @@ export default function Publier() {
           </button>
         ))}
       </div>
-      <div className="flex-1 space-y-4 px-4 pb-8">
-        <div className="flex gap-3">
+      <div className="flex flex-1 flex-col gap-4 px-4 pb-8">
+        {/* En mode texte, la zone de saisie prend toute la hauteur libre de l'écran. */}
+        <div className={cx("flex gap-3", kind === "texte" && "flex-1")}>
           <Portrait who={me} size={42} />
-          <Area rows={kind === "temoignage" ? 7 : 4} value={text} onChange={(e) => setText(e.target.value)} autoFocus maxLength={kind === "temoignage" ? TEXT.temoignage : TEXT.post} aria-label="Texte de la publication"
+          <Area grow rows={kind === "temoignage" ? 7 : 4} value={text} onChange={(e) => setText(e.target.value)} autoFocus maxLength={kind === "temoignage" ? TEXT.temoignage : TEXT.post} aria-label="Texte de la publication"
             placeholder={kind === "temoignage" ? "Racontez ce que Dieu a fait. Votre histoire peut relever quelqu'un." : kind === "audio" ? "Un mot pour présenter votre audio (facultatif)" : kind === "video" ? "Pourquoi partagez-vous cette vidéo ? (facultatif)" : "Qu'avez-vous sur le cœur ?"}
-            wrap="min-w-0 flex-1 pt-2" className={cx("border-0 !p-0 !ring-0", kind === "temoignage" && "font-verse text-[20px]")} />
+            wrap={cx("min-w-0 flex-1 pt-2", kind === "texte" && "flex flex-col")} className={cx("border-0 !p-0 !ring-0", kind === "texte" && "flex-1", kind === "temoignage" && "font-verse text-[20px]")} />
         </div>
 
         {(kind === "photo" || kind === "temoignage") && (

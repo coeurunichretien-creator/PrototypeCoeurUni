@@ -33,7 +33,7 @@ export default function ModifierProfil() {
           <Pick label="Ville" value={me.city} onChange={(city) => up({ city })} options={COUNTRIES[me.country] ?? []} />
         </div>
         <Field label="Métier ou études" maxLength={TEXT.job} value={me.job} onChange={(e) => up({ job: e.target.value })} />
-        <Area label="Présentation" rows={5} maxLength={TEXT.bio} value={me.bio} onChange={(e) => up({ bio: e.target.value })} />
+        <Area grow label="Présentation" rows={5} maxLength={TEXT.bio} value={me.bio} onChange={(e) => up({ bio: e.target.value })} />
         <H>Vie de foi</H>
         <div><L>Confession</L><MultiChips options={CONFESSIONS} value={[me.confession]} onChange={(v) => up({ confession: v[v.length - 1] ?? me.confession })} /></div>
         <div><L>Pratique</L><Choice options={PRACTICES} value={me.practice} onChange={(practice) => up({ practice })} /></div>

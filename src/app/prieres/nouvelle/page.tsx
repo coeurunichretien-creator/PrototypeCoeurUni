@@ -49,7 +49,7 @@ export default function NouvellePriere() {
         ) : (
           <div className="mt-5 space-y-4">
             {kind === "audio" && <Recorder onDone={(n, a) => { setSec(n); setClip(a); }} max={AUDIO.prayer} />}
-            <Area label={kind === "audio" ? "En une phrase, pour quoi priez-vous ? (facultatif)" : "Votre intention"} rows={kind === "audio" ? 2 : 6} maxLength={kind === "audio" ? TEXT.prayerNote : TEXT.prayer} value={text} onChange={(e) => setText(e.target.value)} placeholder={kind === "audio" ? "Pour ma famille, pour un examen…" : "Seigneur, je te confie…"} className={kind === "ecrit" ? "font-verse text-[20px]" : ""} />
+            <Area grow label={kind === "audio" ? "En une phrase, pour quoi priez-vous ? (facultatif)" : "Votre intention"} rows={kind === "audio" ? 2 : 6} maxLength={kind === "audio" ? TEXT.prayerNote : TEXT.prayer} value={text} onChange={(e) => setText(e.target.value)} placeholder={kind === "audio" ? "Pour ma famille, pour un examen…" : "Seigneur, je te confie…"} className={kind === "ecrit" ? "font-verse text-[20px]" : ""} />
             <p className="text-[13.5px] leading-relaxed text-muted">Votre intention est visible par les membres de CoeurUni. Ils peuvent la soutenir et vous laisser un encouragement.</p>
           </div>
         )}

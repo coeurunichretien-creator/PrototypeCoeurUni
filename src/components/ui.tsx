@@ -3,7 +3,7 @@
 import { ArrowLeft, CaretRight, Pause, Play, SealCheck, X } from "@phosphor-icons/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ReactNode, useEffect, useRef, useState } from "react";
+import { ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Member, byId } from "@/lib/data";
 import { Me, useStore } from "@/lib/store";
 import { cx, mmss } from "@/lib/utils";
@@ -153,13 +153,21 @@ export function Field({ label, hint, error, className, ...rest }: React.InputHTM
   );
 }
 
-export function Area({ label, className, wrap, ...rest }: React.TextareaHTMLAttributes<HTMLTextAreaElement> & { label?: string; wrap?: string }) {
+/** `grow` : la zone s'agrandit avec le texte au lieu de le cacher derrière une barre de défilement. */
+export function Area({ label, className, wrap, grow, ...rest }: React.TextareaHTMLAttributes<HTMLTextAreaElement> & { label?: string; wrap?: string; grow?: boolean }) {
   const used = typeof rest.value === "string" ? rest.value.length : 0;
   const limit = rest.maxLength;
+  const box = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    const t = box.current;
+    if (!grow || !t) return;
+    t.style.minHeight = "0px";
+    t.style.minHeight = `${t.scrollHeight}px`;
+  }, [grow, rest.value, className]);
   return (
     <label className={cx("block", wrap)}>
       {label && <span className="mb-1.5 block text-[14px] font-medium text-ink">{label}</span>}
-      <textarea {...rest} className={cx("w-full resize-none rounded-2xl border border-line bg-white p-4 text-[16px] leading-relaxed text-ink outline-none transition placeholder:text-faint focus:border-brand-500 focus:ring-4 focus:ring-brand-100", className)} />
+      <textarea ref={box} {...rest} className={cx("w-full resize-none rounded-2xl border border-line bg-white p-4 text-[16px] leading-relaxed text-ink outline-none transition placeholder:text-faint focus:border-brand-500 focus:ring-4 focus:ring-brand-100", className)} />
       {/* Le compteur n'apparaît qu'à l'approche de la limite. */}
       {!!limit && used >= limit * 0.8 && <span aria-live="polite" className={cx("mt-1 block text-right text-[12.5px] tabular-nums", used >= limit ? "font-semibold text-danger" : "text-muted")}>{used} / {limit}</span>}
     </label>

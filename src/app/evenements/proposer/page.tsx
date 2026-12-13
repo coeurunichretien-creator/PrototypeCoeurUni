@@ -91,7 +91,7 @@ export default function ProposerEvenement() {
             {tiers.length < 4 && <button onClick={() => setTiers((l) => [...l, { name: nextName, presale: "", door: "", seats: "50" }])} className="mt-3 flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-brand-300 py-3 text-[15px] font-semibold text-brand-600 transition active:scale-[0.99]"><Plus size={17} weight="bold" />Ajouter un type de billet</button>}
           </div>
         )}
-        <Area label="Description" rows={4} maxLength={TEXT.eventAbout} value={f.description} onChange={(e) => up({ description: e.target.value })} placeholder="À qui s'adresse l'événement, ce qui s'y passera, ce qu'il faut apporter…" />
+        <Area grow label="Description" rows={4} maxLength={TEXT.eventAbout} value={f.description} onChange={(e) => up({ description: e.target.value })} placeholder="À qui s'adresse l'événement, ce qui s'y passera, ce qu'il faut apporter…" />
         <div>
           <span className="mb-2 block text-[14px] font-medium">Image de couverture</span>
           <div className="grid grid-cols-3 gap-2">
