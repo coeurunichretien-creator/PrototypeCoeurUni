@@ -6,7 +6,8 @@ import { useRef, useState } from "react";
 import { Choice } from "@/components/profile";
 import { Btn, Header, Portrait } from "@/components/ui";
 import { useStore } from "@/lib/store";
-import { cx, readImage } from "@/lib/utils";
+import { cx } from "@/lib/utils";
+import { loadImage } from "@/lib/limits";
 
 function Capture({ label, hint, Icon, value, onChange, demo, camera }: { label: string; hint: string; Icon: typeof Camera; value?: string; onChange: (v: string) => void; demo: string; camera: "user" | "environment" }) {
   const file = useRef<HTMLInputElement>(null);
@@ -27,7 +28,7 @@ function Capture({ label, hint, Icon, value, onChange, demo, camera }: { label: 
         <Btn size="sm" tone={value ? "line" : "primary"} className="flex-1" onClick={() => file.current?.click()}><Camera size={17} />{value ? "Reprendre" : "Photographier"}</Btn>
         {!value && <Btn size="sm" tone="soft" className="flex-1" onClick={() => onChange(demo)}>Image de démo</Btn>}
       </div>
-      <input ref={file} type="file" accept="image/*" capture={camera} hidden onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (!f) return; const d = await readImage(f, 500); if (d) onChange(d); else say("Cette image n'a pas pu être lue", "warn"); }} />
+      <input ref={file} type="file" accept="image/*" capture={camera} hidden onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (!f) return; const d = await loadImage(f, "document"); if (d) onChange(d); }} />
     </div>
   );
 }

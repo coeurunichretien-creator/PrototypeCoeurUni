@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Btn, Field, Header } from "@/components/ui";
 import { useStore } from "@/lib/store";
+import { TEXT } from "@/lib/limits";
 
 export default function MotDePasseOublie() {
   const router = useRouter();
@@ -44,8 +45,8 @@ export default function MotDePasseOublie() {
             <h1 className="font-display text-[30px] font-semibold leading-tight text-brand-900">Nouveau mot de passe</h1>
             <p className="mt-2 text-[16px] leading-relaxed text-muted">Choisissez le mot de passe du compte <span className="font-medium text-ink">{email}</span>.</p>
             <div className="mt-7 space-y-4">
-              <Field label="Nouveau mot de passe" type="password" autoComplete="new-password" placeholder="8 caractères minimum" value={pwd} onChange={(e) => { setPwd(e.target.value); setError(""); }} error={tried ? pwdErr : ""} />
-              <Field label="Confirmer le mot de passe" type="password" autoComplete="new-password" placeholder="Saisissez-le une seconde fois" value={pwd2} onChange={(e) => { setPwd2(e.target.value); setError(""); }} error={tried ? pwd2Err : ""} />
+              <Field label="Nouveau mot de passe" type="password" maxLength={TEXT.password} autoComplete="new-password" placeholder="8 caractères minimum" value={pwd} onChange={(e) => { setPwd(e.target.value); setError(""); }} error={tried ? pwdErr : ""} />
+              <Field label="Confirmer le mot de passe" type="password" maxLength={TEXT.password} autoComplete="new-password" placeholder="Saisissez-le une seconde fois" value={pwd2} onChange={(e) => { setPwd2(e.target.value); setError(""); }} error={tried ? pwd2Err : ""} />
             </div>
             {error && <p role="alert" className="mt-4 rounded-2xl bg-danger-50 px-4 py-3 text-[14.5px] leading-snug text-danger">{error}</p>}
             <Btn full className="mt-6" type="submit">Enregistrer le mot de passe</Btn>
@@ -55,7 +56,7 @@ export default function MotDePasseOublie() {
           <form noValidate onSubmit={(e) => { e.preventDefault(); if (!/^\S+@\S+\.\S+$/.test(email.trim())) return setError("Saisissez une adresse e-mail valide."); setError(""); setStep("sent"); }}>
             <h1 className="font-display text-[30px] font-semibold leading-tight text-brand-900">Mot de passe oublié</h1>
             <p className="mt-2 text-[16px] leading-relaxed text-muted">Indiquez l'adresse de votre compte. Nous vous envoyons un lien pour choisir un nouveau mot de passe.</p>
-            <Field className="mt-7" label="Adresse e-mail" type="email" placeholder="prenom@exemple.com" value={email} onChange={(e) => { setEmail(e.target.value); setError(""); }} error={error} />
+            <Field className="mt-7" label="Adresse e-mail" type="email" maxLength={TEXT.email} placeholder="prenom@exemple.com" value={email} onChange={(e) => { setEmail(e.target.value); setError(""); }} error={error} />
             <Btn full className="mt-6" type="submit">Envoyer le lien</Btn>
           </form>
         )}

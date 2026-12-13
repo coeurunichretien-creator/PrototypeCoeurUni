@@ -7,6 +7,7 @@ import { Area, Btn, Field, IconBtn, Pick, Sheet } from "@/components/ui";
 import { CONFESSIONS, COUNTRIES, EXPECTATIONS, INTENTS, INTERESTS, PRACTICES, TIMELINES } from "@/lib/data";
 import { Me, useStore } from "@/lib/store";
 import { ageFrom, cx } from "@/lib/utils";
+import { TEXT } from "@/lib/limits";
 
 const DRAFT = "coeuruni-brouillon-profil";
 
@@ -64,8 +65,8 @@ export default function CreationProfil() {
           {step === 0 && (
             <>
               <div className="grid grid-cols-2 gap-3">
-                <Field label="Prénom" autoComplete="given-name" value={me.firstName} onChange={(e) => up({ firstName: e.target.value })} placeholder="Marie" />
-                <Field label="Nom" autoComplete="family-name" value={me.lastName} onChange={(e) => up({ lastName: e.target.value })} placeholder="Gomis" />
+                <Field label="Prénom" maxLength={TEXT.name} autoComplete="given-name" value={me.firstName} onChange={(e) => up({ firstName: e.target.value })} placeholder="Marie" />
+                <Field label="Nom" maxLength={TEXT.name} autoComplete="family-name" value={me.lastName} onChange={(e) => up({ lastName: e.target.value })} placeholder="Gomis" />
               </div>
               <div>
                 <span className="mb-1.5 block text-[14px] font-medium">Je suis</span>
@@ -82,7 +83,7 @@ export default function CreationProfil() {
             <>
               <Pick label="Pays" value={me.country} onChange={(country) => up({ country, city: "" })} options={Object.keys(COUNTRIES)} placeholder="Choisir un pays" />
               <Pick label="Ville" value={me.city} onChange={(city) => up({ city })} options={COUNTRIES[me.country] ?? []} placeholder={me.country ? "Choisir une ville" : "Choisissez d'abord un pays"} />
-              <Field label="Métier ou études (facultatif)" value={me.job} onChange={(e) => up({ job: e.target.value })} placeholder="Infirmière, étudiant en droit…" />
+              <Field label="Métier ou études (facultatif)" maxLength={TEXT.job} value={me.job} onChange={(e) => up({ job: e.target.value })} placeholder="Infirmière, étudiant en droit…" />
             </>
           )}
           {step === 2 && <PhotoPicker photo={me.photo} avatar={me.avatar} onChange={up} />}
@@ -90,7 +91,7 @@ export default function CreationProfil() {
             <>
               <div><span className="mb-2 block text-[14px] font-medium">Confession</span><MultiChips options={CONFESSIONS} value={me.confession ? [me.confession] : []} onChange={(v) => up({ confession: v[v.length - 1] ?? "" })} /></div>
               <div><span className="mb-2 mt-2 block text-[14px] font-medium">Votre pratique</span><Choice options={PRACTICES} value={me.practice} onChange={(practice) => up({ practice })} /></div>
-              <Field label="Église ou paroisse (facultatif)" value={me.church} onChange={(e) => up({ church: e.target.value })} placeholder="Paroisse Saint-Joseph de Médina" />
+              <Field label="Église ou paroisse (facultatif)" maxLength={TEXT.church} value={me.church} onChange={(e) => up({ church: e.target.value })} placeholder="Paroisse Saint-Joseph de Médina" />
             </>
           )}
           {step === 4 && (
@@ -103,7 +104,7 @@ export default function CreationProfil() {
           {step === 5 && (
             <>
               <div>
-                <Area label="Présentation" rows={5} maxLength={400} value={me.bio} onChange={(e) => up({ bio: e.target.value })} placeholder="Ce qui me fait rire, ce que je fais le dimanche, ce que j'espère construire…" />
+                <Area label="Présentation" rows={5} maxLength={TEXT.bio} value={me.bio} onChange={(e) => up({ bio: e.target.value })} placeholder="Ce qui me fait rire, ce que je fais le dimanche, ce que j'espère construire…" />
                 <p className={cx("mt-1.5 text-right text-[13px] tabular-nums", me.bio.trim().length < 30 ? "text-muted" : "text-ok")}>{me.bio.trim().length < 30 ? `Encore ${30 - me.bio.trim().length} caractères` : `${me.bio.length}/400`}</p>
               </div>
               <div><span className="mb-2 block text-[14px] font-medium">Centres d'intérêt</span><MultiChips options={INTERESTS} value={me.interests} onChange={(interests) => up({ interests })} max={5} /><p className="mt-2 text-[13px] text-muted">De 2 à 5 choix.</p></div>

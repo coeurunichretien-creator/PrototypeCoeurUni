@@ -60,8 +60,10 @@ export function youtubeId(url: string): string | null {
   return /^[\w-]{11}$/.test(id) ? id : null;
 }
 
-/** Réduit une image choisie par l'utilisateur pour tenir dans le stockage du navigateur. */
-export function fileToDataUrl(file: File, max = 900): Promise<string> {
+/** Réduit une image choisie par l'utilisateur pour tenir dans le stockage du navigateur. Avec `info`, renvoie aussi la taille d'origine. */
+export function fileToDataUrl(file: File, max?: number): Promise<string>;
+export function fileToDataUrl(file: File, max: number, info: true): Promise<{ src: string; width: number; height: number }>;
+export function fileToDataUrl(file: File, max = 900, info?: true): Promise<string | { src: string; width: number; height: number }> {
   return new Promise((resolve, reject) => {
     const img = new Image();
     const url = URL.createObjectURL(file);
@@ -72,9 +74,10 @@ export function fileToDataUrl(file: File, max = 900): Promise<string> {
       c.height = Math.round(img.height * r);
       c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height);
       URL.revokeObjectURL(url);
-      resolve(c.toDataURL("image/jpeg", 0.72));
+      const src = c.toDataURL("image/jpeg", 0.72);
+      resolve(info ? { src, width: img.width, height: img.height } : src);
     };
-    img.onerror = reject;
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("image illisible")); };
     img.src = url;
   });
 }

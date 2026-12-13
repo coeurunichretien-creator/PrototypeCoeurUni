@@ -8,7 +8,8 @@ import { MemberMenu } from "@/components/shared";
 import { Btn, Certified, IconBtn, Portrait, Row, Sheet } from "@/components/ui";
 import { byId } from "@/lib/data";
 import { useStore, type Message } from "@/lib/store";
-import { clock, cx, emojiOnly, readImage } from "@/lib/utils";
+import { clock, cx, emojiOnly } from "@/lib/utils";
+import { loadImage, TEXT } from "@/lib/limits";
 
 const STARTERS = ["Quel verset t'accompagne en ce moment ?", "Comment as-tu rencontré la foi ?", "À quoi ressemble ton dimanche idéal ?"];
 
@@ -49,15 +50,14 @@ export default function Chat() {
   const attach = async (file?: File) => {
     if (!file) return;
     setReading(true);
-    const src = await readImage(file, 720);
+    const src = await loadImage(file, "message");
     if (src) setDraft(src);
-    else say("Ce fichier n'est pas une image lisible.", "warn");
     setReading(false);
   };
   const addEmoji = (e: string) => {
     const el = field.current;
     const at = el ? [el.selectionStart, el.selectionEnd] : [text.length, text.length];
-    setText((text.slice(0, at[0]) + e + text.slice(at[1])).slice(0, 1000));
+    setText((text.slice(0, at[0]) + e + text.slice(at[1])).slice(0, TEXT.message));
     requestAnimationFrame(() => el?.setSelectionRange(at[0] + e.length, at[0] + e.length));
   };
   let lastDay = "";
@@ -143,9 +143,10 @@ export default function Chat() {
           <input ref={picker} type="file" accept="image/*" hidden onChange={(e) => { attach(e.target.files?.[0]); e.target.value = ""; }} />
           <button aria-label="Envoyer une photo" onClick={() => picker.current?.click()} className="grid h-[46px] w-10 shrink-0 place-items-center rounded-full text-brand-600 transition active:scale-90"><ImageSquare size={25} /></button>
           <div className="flex min-w-0 flex-1 items-end rounded-[23px] bg-mist focus-within:ring-2 focus-within:ring-brand-300">
-            <textarea ref={field} rows={1} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }} placeholder={`Écrire à ${m.firstName}`} aria-label={`Votre message à ${m.firstName}`} maxLength={1000} className="max-h-28 min-h-[46px] min-w-0 flex-1 resize-none bg-transparent py-[11px] pl-4 text-[16px] outline-none placeholder:text-faint" />
+            <textarea ref={field} rows={1} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }} placeholder={`Écrire à ${m.firstName}`} aria-label={`Votre message à ${m.firstName}`} maxLength={TEXT.message} className="max-h-28 min-h-[46px] min-w-0 flex-1 resize-none bg-transparent py-[11px] pl-4 text-[16px] outline-none placeholder:text-faint" />
             <button aria-label={emojis ? "Fermer les emojis" : "Ajouter un emoji"} aria-expanded={emojis} onClick={() => setEmojis(!emojis)} className={cx("grid h-[46px] w-11 shrink-0 place-items-center rounded-full transition active:scale-90", emojis ? "text-brand-600" : "text-muted")}>{emojis ? <Keyboard size={23} /> : <Smiley size={24} />}</button>
           </div>
+          {text.length >= TEXT.message * 0.9 && <span aria-live="polite" className="self-center text-[12px] tabular-nums text-muted">{TEXT.message - text.length}</span>}
           <button aria-label="Envoyer" disabled={!text.trim() && !draft} onClick={() => send()} className="ml-0.5 grid h-[46px] w-[46px] shrink-0 place-items-center rounded-full bg-brand-500 text-white transition active:scale-90 disabled:bg-brand-200"><PaperPlaneRight size={21} weight="fill" /></button>
         </div>
         {emojis && (

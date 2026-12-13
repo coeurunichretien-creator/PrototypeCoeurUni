@@ -7,6 +7,7 @@ import { Comment, Post, Prayer, REACTIONS, SEED_AUDIO } from "@/lib/data";
 import { useStore } from "@/lib/store";
 import { ago, cx, fcfa } from "@/lib/utils";
 import { AudioPlayer, Btn, Certified, Field, IconBtn, Portrait, Row, Sheet, useWho } from "./ui";
+import { TEXT } from "@/lib/limits";
 
 /* ---------- Paiement simulé (Mobile Money et carte) ---------- */
 
@@ -213,7 +214,7 @@ export function Comments({ scope, targetId, comments }: { scope: "post" | "praye
         )}
         <div className="flex items-center gap-2">
           <Portrait who={me} size={36} />
-          <input value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === "Enter" && send()} placeholder={scope === "post" ? "Écrire un commentaire" : "Écrire un encouragement"} aria-label={scope === "post" ? "Votre commentaire" : "Votre encouragement"} maxLength={400} className="h-11 min-w-0 flex-1 rounded-full bg-mist px-4 text-[15.5px] outline-none placeholder:text-faint focus:ring-2 focus:ring-brand-300" />
+          <input value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === "Enter" && send()} placeholder={scope === "post" ? "Écrire un commentaire" : "Écrire un encouragement"} aria-label={scope === "post" ? "Votre commentaire" : "Votre encouragement"} maxLength={TEXT.comment} className="h-11 min-w-0 flex-1 rounded-full bg-mist px-4 text-[15.5px] outline-none placeholder:text-faint focus:ring-2 focus:ring-brand-300" />
           <IconBtn label="Envoyer" onClick={send} disabled={!text.trim()} className="bg-brand-500 text-white hover:bg-brand-600 disabled:bg-brand-200"><PaperPlaneRight size={18} weight="fill" /></IconBtn>
         </div>
       </div>

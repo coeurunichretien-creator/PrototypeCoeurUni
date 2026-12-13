@@ -3,8 +3,9 @@
 import { Camera, Check } from "@phosphor-icons/react";
 import { useRef } from "react";
 import { useStore } from "@/lib/store";
-import { cx, fileToDataUrl } from "@/lib/utils";
+import { cx } from "@/lib/utils";
 import { AVATAR_COUNT, AvatarArt, Chip } from "./ui";
+import { loadImage } from "@/lib/limits";
 
 /** Photo réelle ou avatar illustré : les deux sont acceptés, même pour un compte certifié. */
 export function PhotoPicker({ photo, avatar, onChange }: { photo?: string; avatar?: number; onChange: (v: { photo?: string; avatar?: number }) => void }) {
@@ -24,7 +25,8 @@ export function PhotoPicker({ photo, avatar, onChange }: { photo?: string; avata
       <input ref={file} type="file" accept="image/*" hidden onChange={async (e) => {
         const f = e.target.files?.[0];
         if (!f) return;
-        try { onChange({ photo: await fileToDataUrl(f, 800), avatar: undefined }); } catch { say("Cette image n'a pas pu être lue", "warn"); }
+        const photo = await loadImage(f, "profile");
+        if (photo) onChange({ photo, avatar: undefined });
         e.target.value = "";
       }} />
       <p className="mb-3 mt-6 text-[14px] font-medium text-ink">Ou choisir un avatar</p>

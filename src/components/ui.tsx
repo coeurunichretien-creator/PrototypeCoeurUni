@@ -7,6 +7,7 @@ import { ReactNode, useEffect, useRef, useState } from "react";
 import { Member, byId } from "@/lib/data";
 import { Me, useStore } from "@/lib/store";
 import { cx, mmss } from "@/lib/utils";
+import { AUDIO, duration } from "@/lib/limits";
 
 /* ---------- Marque : deux anneaux qui s'unissent ---------- */
 
@@ -153,10 +154,14 @@ export function Field({ label, hint, error, className, ...rest }: React.InputHTM
 }
 
 export function Area({ label, className, wrap, ...rest }: React.TextareaHTMLAttributes<HTMLTextAreaElement> & { label?: string; wrap?: string }) {
+  const used = typeof rest.value === "string" ? rest.value.length : 0;
+  const limit = rest.maxLength;
   return (
     <label className={cx("block", wrap)}>
       {label && <span className="mb-1.5 block text-[14px] font-medium text-ink">{label}</span>}
       <textarea {...rest} className={cx("w-full resize-none rounded-2xl border border-line bg-white p-4 text-[16px] leading-relaxed text-ink outline-none transition placeholder:text-faint focus:border-brand-500 focus:ring-4 focus:ring-brand-100", className)} />
+      {/* Le compteur n'apparaît qu'à l'approche de la limite. */}
+      {!!limit && used >= limit * 0.8 && <span aria-live="polite" className={cx("mt-1 block text-right text-[12.5px] tabular-nums", used >= limit ? "font-semibold text-danger" : "text-muted")}>{used} / {limit}</span>}
     </label>
   );
 }
@@ -405,7 +410,7 @@ export function Recorder({ onDone, max = 120 }: { onDone: (sec: number, audio?: 
     setState("asking");
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const r = new MediaRecorder(stream, { audioBitsPerSecond: 24000 });
+      const r = new MediaRecorder(stream, { audioBitsPerSecond: AUDIO.bitsPerSecond });
       const chunks: Blob[] = [];
       r.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
       r.onstop = () => {
@@ -451,7 +456,7 @@ export function Recorder({ onDone, max = 120 }: { onDone: (sec: number, audio?: 
         <span className={cx("relative bg-white transition-all", state === "rec" ? "h-5 w-5 rounded-[5px]" : "h-6 w-6 rounded-full")} />
       </button>
       {error ? <p role="alert" className="mt-3 text-center text-[13.5px] leading-snug text-danger">{error}</p>
-        : <p className="mt-3 text-[13.5px] text-muted">{state === "rec" ? "Enregistrement en cours. Touchez pour arrêter." : state === "asking" ? "Autorisez le micro pour commencer." : `Touchez pour enregistrer, ${Math.floor(max / 60)} min maximum`}</p>}
+        : <p className="mt-3 text-[13.5px] text-muted">{state === "rec" ? "Enregistrement en cours. Touchez pour arrêter." : state === "asking" ? "Autorisez le micro pour commencer." : `Touchez pour enregistrer, ${duration(max)} maximum`}</p>}
     </div>
   );
 }

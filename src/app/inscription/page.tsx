@@ -7,6 +7,7 @@ import { Divider, SocialButtons } from "@/components/auth";
 import { Btn, Field, Header } from "@/components/ui";
 import { useStore } from "@/lib/store";
 import { cx } from "@/lib/utils";
+import { TEXT } from "@/lib/limits";
 
 export default function Inscription() {
   const signUp = useStore((s) => s.signUp);
@@ -32,9 +33,9 @@ export default function Inscription() {
         <h1 className="font-display text-[30px] font-semibold leading-tight text-brand-900">Créer mon compte</h1>
         <p className="mt-2 text-[16px] text-muted">L'inscription est gratuite, et l'offre gratuite permet vraiment de matcher et de discuter.</p>
         <div className="mt-7 space-y-4">
-          <Field label="Adresse e-mail" type="email" autoComplete="email" placeholder="prenom@exemple.com" value={email} onChange={(e) => { setEmail(e.target.value); setTaken(false); }} error={tried ? emailErr : ""} />
-          <Field label="Mot de passe" type="password" autoComplete="new-password" placeholder="8 caractères minimum" value={pwd} onChange={(e) => setPwd(e.target.value)} error={tried ? pwdErr : ""} />
-          <Field label="Confirmer le mot de passe" type="password" autoComplete="new-password" placeholder="Saisissez-le une seconde fois" value={pwd2} onChange={(e) => setPwd2(e.target.value)} error={tried || (pwd2.length >= pwd.length && pwd2 !== pwd) ? pwd2Err : ""} />
+          <Field label="Adresse e-mail" type="email" maxLength={TEXT.email} autoComplete="email" placeholder="prenom@exemple.com" value={email} onChange={(e) => { setEmail(e.target.value); setTaken(false); }} error={tried ? emailErr : ""} />
+          <Field label="Mot de passe" type="password" maxLength={TEXT.password} autoComplete="new-password" placeholder="8 caractères minimum" value={pwd} onChange={(e) => setPwd(e.target.value)} error={tried ? pwdErr : ""} />
+          <Field label="Confirmer le mot de passe" type="password" maxLength={TEXT.password} autoComplete="new-password" placeholder="Saisissez-le une seconde fois" value={pwd2} onChange={(e) => setPwd2(e.target.value)} error={tried || (pwd2.length >= pwd.length && pwd2 !== pwd) ? pwd2Err : ""} />
         </div>
         <button type="button" role="checkbox" aria-checked={ok} onClick={() => setOk(!ok)} className="mt-5 flex items-start gap-3 text-left">
           <span className={cx("mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-lg border-2 transition", ok ? "border-brand-500 bg-brand-500 text-white" : tried ? "border-danger" : "border-line")}>{ok && <Check size={15} weight="bold" />}</span>

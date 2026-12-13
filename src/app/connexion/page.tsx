@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Divider, SocialButtons } from "@/components/auth";
 import { Btn, Field, Header } from "@/components/ui";
 import { useStore } from "@/lib/store";
+import { TEXT } from "@/lib/limits";
 
 export default function Connexion() {
   const signIn = useStore((s) => s.signIn);
@@ -27,8 +28,8 @@ export default function Connexion() {
         <h1 className="font-display text-[30px] font-semibold leading-tight text-brand-900">Bon retour parmi nous</h1>
         <p className="mt-2 text-[16px] text-muted">Connectez-vous pour retrouver vos Matchs et vos conversations.</p>
         <div className="mt-7 space-y-4">
-          <Field label="Adresse e-mail" type="email" autoComplete="email" placeholder="prenom@exemple.com" value={email} onChange={(e) => { setEmail(e.target.value); setError(""); }} />
-          <Field label="Mot de passe" type="password" autoComplete="current-password" placeholder="Votre mot de passe" value={pwd} onChange={(e) => { setPwd(e.target.value); setError(""); }} />
+          <Field label="Adresse e-mail" type="email" maxLength={TEXT.email} autoComplete="email" placeholder="prenom@exemple.com" value={email} onChange={(e) => { setEmail(e.target.value); setError(""); }} />
+          <Field label="Mot de passe" type="password" maxLength={TEXT.password} autoComplete="current-password" placeholder="Votre mot de passe" value={pwd} onChange={(e) => { setPwd(e.target.value); setError(""); }} />
         </div>
         <div className="mt-1 text-right"><Link href="/mot-de-passe-oublie" className="inline-block py-2 text-[14.5px] font-medium text-brand-600">Mot de passe oublié ?</Link></div>
         {error && <p role="alert" className="mt-4 rounded-2xl bg-danger-50 px-4 py-3 text-[14.5px] leading-snug text-danger">{error}</p>}

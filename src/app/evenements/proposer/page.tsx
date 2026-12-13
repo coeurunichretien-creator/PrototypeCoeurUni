@@ -8,6 +8,7 @@ import { Area, Btn, Field, Header, Pick, Toggle } from "@/components/ui";
 import { COUNTRIES, EVENT_CATEGORIES, EventCategory } from "@/lib/data";
 import { useStore } from "@/lib/store";
 import { cx } from "@/lib/utils";
+import { TEXT } from "@/lib/limits";
 
 type Tier = { name: string; presale: string; door: string; seats: string };
 
@@ -50,7 +51,7 @@ export default function ProposerEvenement() {
       <Header title="Proposer un événement" />
       <div className="flex-1 space-y-4 px-4 pb-6 pt-2">
         <p className="rounded-2xl bg-brand-50 px-4 py-3 text-[14.5px] leading-relaxed text-brand-800">Chaque événement est relu par l'équipe CoeurUni avant d'être publié, en général sous 24 heures.</p>
-        <Field label="Nom de l'événement" value={f.title} onChange={(e) => up({ title: e.target.value })} placeholder="Veillée de louange des jeunes" maxLength={70} />
+        <Field label="Nom de l'événement" value={f.title} onChange={(e) => up({ title: e.target.value })} placeholder="Veillée de louange des jeunes" maxLength={TEXT.eventTitle} />
         <div><span className="mb-2 block text-[14px] font-medium">Catégorie</span><MultiChips options={EVENT_CATEGORIES} value={f.category ? [f.category] : []} onChange={(v) => up({ category: (v[v.length - 1] ?? "") as EventCategory })} /></div>
         <div className="grid grid-cols-[1.4fr_1fr] gap-3">
           <Field label="Date" type="date" min={new Date().toISOString().slice(0, 10)} value={f.date} onChange={(e) => up({ date: e.target.value })} />
@@ -64,7 +65,7 @@ export default function ProposerEvenement() {
             <Pick label="Ville" value={f.city} onChange={(city) => up({ city })} options={COUNTRIES[f.country] ?? []} />
           </div>
         )}
-        <Field label={f.online ? "Plateforme de diffusion" : "Lieu"} value={f.place} onChange={(e) => up({ place: e.target.value })} placeholder={f.online ? "YouTube, Zoom…" : "Paroisse, salle, adresse"} />
+        <Field label={f.online ? "Plateforme de diffusion" : "Lieu"} maxLength={TEXT.eventPlace} value={f.place} onChange={(e) => up({ place: e.target.value })} placeholder={f.online ? "YouTube, Zoom…" : "Paroisse, salle, adresse"} />
         <div className="flex items-center justify-between rounded-2xl border border-line px-4 py-3"><span className="text-[15.5px] font-medium">Entrée gratuite</span><Toggle label="Entrée gratuite" on={f.free} onChange={(free) => up({ free })} /></div>
         {f.free ? (
           <Field label="Nombre de places" inputMode="numeric" value={f.seats} onChange={(e) => up({ seats: num(e.target.value) })} />
@@ -76,7 +77,7 @@ export default function ProposerEvenement() {
               {tiers.map((t, i) => (
                 <div key={i} className="space-y-3 rounded-[20px] border border-line p-3.5">
                   <div className="flex items-end gap-2">
-                    <Field label="Nom du billet" value={t.name} onChange={(e) => upTier(i, { name: e.target.value })} placeholder="Standard, VIP…" maxLength={24} className="flex-1" error={names.indexOf(names[i]) !== i ? "Ce nom est déjà utilisé" : undefined} />
+                    <Field label="Nom du billet" value={t.name} onChange={(e) => upTier(i, { name: e.target.value })} placeholder="Standard, VIP…" maxLength={TEXT.tierName} className="flex-1" error={names.indexOf(names[i]) !== i ? "Ce nom est déjà utilisé" : undefined} />
                     {tiers.length > 1 && <button aria-label={`Supprimer le billet ${t.name}`} onClick={() => setTiers((l) => l.filter((_, j) => j !== i))} className="mb-1 grid h-11 w-11 shrink-0 place-items-center rounded-full text-danger transition hover:bg-danger/10"><Trash size={19} /></button>}
                   </div>
                   <div className="grid grid-cols-2 gap-3">
@@ -90,7 +91,7 @@ export default function ProposerEvenement() {
             {tiers.length < 4 && <button onClick={() => setTiers((l) => [...l, { name: nextName, presale: "", door: "", seats: "50" }])} className="mt-3 flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-brand-300 py-3 text-[15px] font-semibold text-brand-600 transition active:scale-[0.99]"><Plus size={17} weight="bold" />Ajouter un type de billet</button>}
           </div>
         )}
-        <Area label="Description" rows={4} maxLength={600} value={f.description} onChange={(e) => up({ description: e.target.value })} placeholder="À qui s'adresse l'événement, ce qui s'y passera, ce qu'il faut apporter…" />
+        <Area label="Description" rows={4} maxLength={TEXT.eventAbout} value={f.description} onChange={(e) => up({ description: e.target.value })} placeholder="À qui s'adresse l'événement, ce qui s'y passera, ce qu'il faut apporter…" />
         <div>
           <span className="mb-2 block text-[14px] font-medium">Image de couverture</span>
           <div className="grid grid-cols-3 gap-2">
