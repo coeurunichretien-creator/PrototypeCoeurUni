@@ -1,12 +1,13 @@
 "use client";
 
-import { ArrowLeft, BookmarkSimple, CalendarPlus, Clock, MapPin, ShareFat, Ticket, UsersThree, VideoCamera } from "@phosphor-icons/react";
+import { ArrowLeft, BookmarkSimple, CalendarPlus, Clock, MapPin, Minus, Plus, ShareFat, Ticket, UsersThree, VideoCamera } from "@phosphor-icons/react";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import { DateBlock, FriendsGoing, TicketCode, seatsLabel } from "@/components/events";
 import { PaySheet, shareLink } from "@/components/shared";
 import { Btn, Portrait, Sheet } from "@/components/ui";
 import { byId } from "@/lib/data";
+import { fromPrice, hasPresale, isDoorPrice, tierLeft, tierPrice } from "@/lib/events";
 import { useStore } from "@/lib/store";
 import { cx, eventDate, fcfa } from "@/lib/utils";
 
@@ -21,12 +22,30 @@ export default function EventDetail() {
   const [pay, setPay] = useState(false);
   const [showTicket, setShowTicket] = useState(false);
   const [cancel, setCancel] = useState(false);
+  const [choose, setChoose] = useState(false);
+  const [tierId, setTierId] = useState("");
+  const [qty, setQty] = useState(1);
   if (!e) return null;
   const d = eventDate(e.at);
   const seats = seatsLabel(e);
   const organizer = e.organizerId ? byId(e.organizerId) : null;
+  const paid = e.tiers.length > 0;
+  const door = isDoorPrice(e);
+  const presale = hasPresale(e);
+  const tier = e.tiers.find((t) => t.id === tierId && tierLeft(t) > 0) ?? e.tiers.find((t) => tierLeft(t) > 0);
+  const maxQty = tier ? Math.min(6, tierLeft(tier)) : 1;
+  const count = Math.min(qty, maxQty);
+  const total = tier ? tierPrice(e, tier) * count : 0;
+  const canBook = !e.pending && !ticket && !seats.full;
+  const presaleEnd = eventDate(e.presaleEnd - 60_000);
+  const pick = (id?: string) => {
+    if (!canBook) return;
+    if (id) setTierId(id);
+    setQty(1);
+    setChoose(true);
+  };
   const book = () => {
-    if (e.price > 0) return setPay(true);
+    if (paid) return pick();
     rsvp(e.id);
     say("Votre place est réservée");
     setShowTicket(true);
@@ -65,8 +84,40 @@ export default function EventDetail() {
         {ticket && (
           <button onClick={() => setShowTicket(true)} className="mt-5 flex w-full items-center gap-3 rounded-[20px] bg-ok-50 p-4 text-left transition active:scale-[0.99]">
             <Ticket size={26} weight="duotone" className="text-ok" />
-            <span className="flex-1"><span className="block text-[15.5px] font-semibold text-ok">Vous participez</span><span className="block text-[14px] text-ink/70">Billet {ticket.code}, touchez pour l'afficher</span></span>
+            <span className="flex-1"><span className="block text-[15.5px] font-semibold text-ok">Vous participez</span><span className="block text-[14px] text-ink/70">{ticket.tierName ? `${ticket.qty} billet${ticket.qty > 1 ? "s" : ""} ${ticket.tierName}` : `Billet ${ticket.code}`}, touchez pour l'afficher</span></span>
           </button>
+        )}
+
+        {paid && (
+          <section className="mt-7">
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="font-display text-[18px] font-semibold">Billets</h2>
+              {presale && <span className={cx("rounded-full px-3 py-1 text-[13px] font-semibold", door ? "bg-brand-800 text-white" : "bg-ok-50 text-ok")}>{door ? "Tarif jour J" : "Prévente ouverte"}</span>}
+            </div>
+            {presale && <p className="mt-1.5 text-[14.5px] leading-snug text-muted">{door ? "La prévente est terminée. Les billets sont vendus au tarif du jour J." : `Tarif prévente jusqu'au ${presaleEnd.weekday} ${presaleEnd.day} ${presaleEnd.month} à minuit, plus cher le jour J.`}</p>}
+            <ul className="mt-3 space-y-2.5">
+              {e.tiers.map((t) => {
+                const left = tierLeft(t);
+                return (
+                  <li key={t.id}>
+                    <button disabled={!canBook || left === 0} onClick={() => pick(t.id)} className={cx("flex w-full items-start gap-3 rounded-[20px] border border-line p-4 text-left transition enabled:active:scale-[0.99]", left === 0 && "bg-mist")}>
+                      <span className="min-w-0 flex-1">
+                        <span className={cx("block text-[16.5px] font-semibold", left === 0 && "text-muted")}>{t.name}</span>
+                        {t.perks && <span className="mt-0.5 block text-[14px] leading-snug text-muted">{t.perks}</span>}
+                        {left === 0 ? <span className="mt-1.5 block text-[13.5px] font-semibold text-danger">Épuisé</span> : left <= 25 && <span className="mt-1.5 block text-[13.5px] font-semibold text-danger">Plus que {left}</span>}
+                      </span>
+                      <span className="shrink-0 text-right">
+                        <span className={cx("block font-display text-[17px] font-semibold", left === 0 && "text-muted")}>{fcfa(tierPrice(e, t))}</span>
+                        {t.door !== t.presale && (door
+                          ? <span className="block text-[13px] text-muted">Prévente <s>{fcfa(t.presale)}</s></span>
+                          : <span className="block text-[13px] text-muted">{fcfa(t.door)} le jour J</span>)}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
         )}
 
         <h2 className="mt-7 font-display text-[18px] font-semibold">À propos</h2>
@@ -99,14 +150,39 @@ export default function EventDetail() {
       </div>
 
       <div className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-4 border-t border-line/70 bg-white px-5 pb-4 pt-3 safe-b">
-        <div><div className="font-display text-[20px] font-semibold leading-none">{fcfa(e.price)}</div><div className="mt-1 text-[12.5px] text-muted">{e.price > 0 ? "par personne" : "Entrée libre"}</div></div>
+        <div><div className="font-display text-[20px] font-semibold leading-none">{e.tiers.length > 1 && <span className="mr-1 text-[13px] font-medium text-muted">Dès</span>}{fcfa(fromPrice(e))}</div><div className="mt-1 text-[12.5px] text-muted">{!paid ? "Entrée libre" : !presale ? "par personne" : door ? "tarif jour J" : "tarif prévente"}</div></div>
         {e.pending ? <Btn disabled className="flex-1">En attente de validation</Btn>
           : ticket ? <Btn tone="soft" className="flex-1" onClick={() => setShowTicket(true)}><Ticket size={20} />Voir mon billet</Btn>
           : seats.full ? <Btn tone="soft" className="flex-1" onClick={() => { toggleInterested(e.id); say(saved ? "Retiré de vos événements" : "Nous vous préviendrons si une place se libère"); }}>{saved ? "Alerte activée" : "Complet, me prévenir"}</Btn>
-          : <Btn className="flex-1" onClick={book}>{e.price > 0 ? "Réserver ma place" : "Je participe"}</Btn>}
+          : <Btn className="flex-1" onClick={book}>{paid ? "Choisir mon billet" : "Je participe"}</Btn>}
       </div>
 
-      <PaySheet open={pay} onClose={() => { setPay(false); if (useStore.getState().tickets.some((t) => t.eventId === e.id)) setShowTicket(true); }} label={e.title} amount={e.price} onPaid={() => rsvp(e.id)} />
+      <PaySheet open={pay} onClose={() => { setPay(false); if (useStore.getState().tickets.some((t) => t.eventId === e.id)) setShowTicket(true); }} label={tier ? `${count} billet${count > 1 ? "s" : ""} ${tier.name}` : e.title} amount={total} onPaid={() => rsvp(e.id, tier?.id, count)} />
+      <Sheet open={choose} onClose={() => setChoose(false)} title="Choisir mon billet">
+        <div className="space-y-2">
+          {e.tiers.map((t) => {
+            const left = tierLeft(t);
+            const on = tier?.id === t.id;
+            return (
+              <button key={t.id} disabled={left === 0} aria-pressed={on} onClick={() => { setTierId(t.id); setQty(1); }} className={cx("flex w-full items-center gap-3 rounded-2xl border-2 p-3.5 text-left transition", on ? "border-brand-500 bg-brand-50/60" : "border-line", left === 0 && "opacity-50")}>
+                <span className={cx("grid h-5 w-5 shrink-0 place-items-center rounded-full border-2", on ? "border-brand-500" : "border-line")}>{on && <span className="h-2.5 w-2.5 rounded-full bg-brand-500" />}</span>
+                <span className="min-w-0 flex-1"><span className="block text-[16px] font-semibold">{t.name}</span><span className="block truncate text-[13.5px] text-muted">{left === 0 ? "Épuisé" : t.perks}</span></span>
+                <span className="shrink-0 font-display text-[16px] font-semibold">{fcfa(tierPrice(e, t))}</span>
+              </button>
+            );
+          })}
+        </div>
+        <div className="mt-4 flex items-center justify-between rounded-2xl bg-mist px-4 py-3">
+          <span><span className="block text-[15.5px] font-medium">Nombre de billets</span><span className="block text-[13px] text-muted">{maxQty} maximum par commande</span></span>
+          <span className="flex items-center gap-3">
+            <button aria-label="Retirer un billet" disabled={count <= 1} onClick={() => setQty(count - 1)} className="grid h-9 w-9 place-items-center rounded-full bg-white text-brand-700 shadow-soft disabled:opacity-40"><Minus size={16} weight="bold" /></button>
+            <span className="w-5 text-center font-display text-[18px] font-semibold" aria-live="polite">{count}</span>
+            <button aria-label="Ajouter un billet" disabled={count >= maxQty} onClick={() => setQty(count + 1)} className="grid h-9 w-9 place-items-center rounded-full bg-white text-brand-700 shadow-soft disabled:opacity-40"><Plus size={16} weight="bold" /></button>
+          </span>
+        </div>
+        <div className="mt-4 flex items-baseline justify-between px-1"><span className="text-[15px] text-muted">Total{presale ? (door ? ", tarif jour J" : ", tarif prévente") : ""}</span><span className="font-display text-[22px] font-semibold">{fcfa(total)}</span></div>
+        <Btn full className="mt-4" disabled={!tier} onClick={() => { setChoose(false); setPay(true); }}>Payer {fcfa(total)}</Btn>
+      </Sheet>
       <Sheet open={showTicket && !!ticket} onClose={() => setShowTicket(false)} title="Votre billet">
         {ticket && (
           <>
@@ -122,7 +198,7 @@ export default function EventDetail() {
               </div>
               <div className="flex items-center gap-5 p-5">
                 <span className="rounded-2xl bg-white p-2.5"><TicketCode code={ticket.code} /></span>
-                <span><span className="block text-[13px] text-muted">Participant</span><span className="block text-[16px] font-semibold">{me?.firstName} {me?.lastName}</span><span className="mt-2 block text-[13px] text-muted">Référence</span><span className="block font-display text-[19px] font-semibold tracking-wide text-brand-800">{ticket.code}</span></span>
+                <span><span className="block text-[13px] text-muted">Participant</span><span className="block text-[16px] font-semibold">{me?.firstName} {me?.lastName}</span>{ticket.tierName && <><span className="mt-2 block text-[13px] text-muted">Billet</span><span className="block text-[15px] font-semibold">{ticket.tierName}{ticket.qty > 1 && `, ${ticket.qty} places`}</span></>}<span className="mt-2 block text-[13px] text-muted">Référence</span><span className="block font-display text-[19px] font-semibold tracking-wide text-brand-800">{ticket.code}</span></span>
               </div>
             </div>
             <Btn full tone="soft" className="mt-4" onClick={() => say("Ajouté à votre agenda")}><CalendarPlus size={20} />Ajouter à mon agenda</Btn>
@@ -131,7 +207,7 @@ export default function EventDetail() {
         )}
       </Sheet>
       <Sheet open={cancel} onClose={() => setCancel(false)} title="Annuler votre participation ?">
-        <p className="text-[15px] leading-relaxed text-muted">Votre place sera proposée à un autre membre.{e.price > 0 && " Le remboursement suit les conditions de l'organisateur."}</p>
+        <p className="text-[15px] leading-relaxed text-muted">Votre place sera proposée à un autre membre.{paid && " Le remboursement suit les conditions de l'organisateur."}</p>
         <div className="mt-5 flex gap-2.5"><Btn tone="line" className="flex-1" onClick={() => setCancel(false)}>Garder ma place</Btn><Btn tone="danger" className="flex-1" onClick={() => { cancelRsvp(e.id); setCancel(false); say("Participation annulée"); }}>Annuler</Btn></div>
       </Sheet>
     </div>

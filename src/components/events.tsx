@@ -4,7 +4,8 @@ import { MapPin, VideoCamera } from "@phosphor-icons/react";
 import Link from "next/link";
 import { CEvent, byId } from "@/lib/data";
 import { useStore } from "@/lib/store";
-import { cx, eventDate, fcfa } from "@/lib/utils";
+import { hasPresale, isDoorPrice, priceLabel } from "@/lib/events";
+import { cx, eventDate } from "@/lib/utils";
 import { Portrait } from "./ui";
 
 export function DateBlock({ at, tone = "white" }: { at: number; tone?: "white" | "brand" }) {
@@ -49,11 +50,11 @@ export function EventCard({ e, big }: { e: CEvent; big?: boolean }) {
         <img src={e.image} alt="" className="h-full w-full object-cover" />
         <span className="absolute inset-0 bg-gradient-to-t from-brand-900 via-brand-900/30 to-transparent" />
         <span className="absolute left-4 top-4"><DateBlock at={e.at} /></span>
-        <span className="absolute right-4 top-4 rounded-full bg-white/90 px-3 py-1.5 text-[13px] font-semibold text-brand-800">{going ? "Vous participez" : e.category}</span>
+        <span className="absolute right-4 top-4 rounded-full bg-white/90 px-3 py-1.5 text-[13px] font-semibold text-brand-800">{going ? "Vous participez" : hasPresale(e) ? (isDoorPrice(e) ? "Tarif jour J" : "Prévente ouverte") : e.category}</span>
         <span className="absolute inset-x-4 bottom-4 text-white">
           <span className="block font-display text-[23px] font-semibold leading-[1.12]">{e.title}</span>
           <span className="mt-1.5 flex items-center gap-1.5 text-[14px] text-white/85">{e.online ? <VideoCamera size={16} weight="fill" /> : <MapPin size={16} weight="fill" />}{e.online ? "En ligne" : `${e.place}, ${e.city}`}</span>
-          <span className="mt-3 flex items-center justify-between"><FriendsGoing e={e} light /><span className="rounded-full bg-white px-3 py-1.5 text-[13.5px] font-bold text-brand-800">{fcfa(e.price)}</span></span>
+          <span className="mt-3 flex items-center justify-between gap-2"><FriendsGoing e={e} light /><span className="shrink-0 rounded-full bg-white px-3 py-1.5 text-[13.5px] font-bold text-brand-800">{priceLabel(e)}</span></span>
         </span>
       </Link>
     );
@@ -70,7 +71,7 @@ export function EventCard({ e, big }: { e: CEvent; big?: boolean }) {
         <span className="mt-0.5 line-clamp-2 font-display text-[16.5px] font-semibold leading-tight">{e.title}</span>
         <span className="mt-1 flex items-center gap-1 truncate text-[13.5px] text-muted">{e.online ? <VideoCamera size={14} /> : <MapPin size={14} />}{e.online ? "En ligne" : e.city}</span>
         <span className="mt-auto flex items-center gap-2 pt-1.5 text-[13px]">
-          <span className="font-bold text-ink">{fcfa(e.price)}</span>
+          <span className="shrink-0 font-bold text-ink">{priceLabel(e)}</span>
           {going ? <span className="rounded-full bg-ok-50 px-2 py-0.5 font-semibold text-ok">Vous participez</span> : <span className={cx(seats.warn ? "font-semibold text-danger" : "text-muted")}>{seats.text}</span>}
         </span>
       </span>

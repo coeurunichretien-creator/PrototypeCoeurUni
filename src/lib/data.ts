@@ -157,9 +157,16 @@ export function seedPrayers(now: number): Prayer[] {
 export type EventCategory = "Louange" | "Veillée" | "Conférence" | "Retraite" | "Célibataires" | "Jeunesse" | "Solidarité";
 export const EVENT_CATEGORIES: EventCategory[] = ["Louange", "Veillée", "Conférence", "Retraite", "Célibataires", "Jeunesse", "Solidarité"];
 
+/** Un type de billet : prix en prévente et prix le jour J (identiques s'il n'y a pas de prévente). */
+export type TicketTier = { id: string; name: string; perks?: string; presale: number; door: number; seats: number; taken: number };
+
 export type CEvent = {
   id: string; title: string; category: EventCategory; image: string; at: number; durationH: number;
-  city: string; country: string; place: string; online?: boolean; price: number; seats: number; taken: number;
+  city: string; country: string; place: string; online?: boolean; seats: number; taken: number;
+  /** Vide pour un événement gratuit. */
+  tiers: TicketTier[];
+  /** Fin de la prévente : après cette date, le tarif jour J s'applique. */
+  presaleEnd: number;
   organizer: string; organizerId?: string; description: string; program: string[]; goingIds: string[];
   mine?: boolean; pending?: boolean;
 };
@@ -170,38 +177,48 @@ export function seedEvents(now: number): CEvent[] {
     t.setHours(h, 0, 0, 0);
     return t.getTime();
   };
-  return [
-    { id: "e1", title: "Nuit de louange « Un seul cœur »", category: "Louange", image: "/img/e/e1.jpg", at: day(2, 20), durationH: 4, city: "Dakar", country: "Sénégal", place: "Grand Théâtre National", price: 2000, seats: 800, taken: 612, organizer: "Collectif Louange Dakar", organizerId: "jeanne",
+  const tk = (name: string, presale: number, door: number, seats: number, taken: number, perks?: string): TicketTier => ({ id: name.toLowerCase().replace(/[^a-z0-9]+/g, "-"), name, perks, presale, door, seats, taken });
+  // Le concert a lieu ce soir : sa prévente est terminée, il montre le tarif jour J.
+  const tonight = Math.max(day(0, 20), Math.ceil((now + 2 * H) / H) * H);
+  type Raw = Omit<CEvent, "seats" | "taken" | "presaleEnd"> & { seats?: number; taken?: number; presaleEnd?: number };
+  const raw: Raw[] = [
+    { id: "e1", title: "Nuit de louange « Un seul cœur »", category: "Louange", image: "/img/e/e1.jpg", at: day(2, 20), durationH: 4, city: "Dakar", country: "Sénégal", place: "Grand Théâtre National", tiers: [tk("Standard", 2000, 3000, 600, 444, "Placement libre"), tk("VIP", 5000, 7000, 150, 118, "Places assises devant la scène, entrée réservée"), tk("Étudiant", 1000, 1500, 50, 50, "Carte d'étudiant demandée à l'entrée")], organizer: "Collectif Louange Dakar", organizerId: "jeanne",
       description: "Quatre heures de louange avec les chorales de dix paroisses et assemblées de Dakar. Toutes confessions bienvenues, on vient comme on est.",
       program: ["20h00 — Accueil et prière d'ouverture", "20h30 — Chorales réunies", "22h00 — Temps d'adoration", "23h30 — Bénédiction et envoi"], goingIds: ["esther", "josue", "jeanne", "elie"] },
-    { id: "e2", title: "Soirée célibataires : se préparer au mariage", category: "Célibataires", image: "/img/e/e16.jpg", at: day(4, 18), durationH: 3, city: "Abidjan", country: "Côte d'Ivoire", place: "Espace Latrille, Cocody", price: 3000, seats: 120, taken: 97, organizer: "CoeurUni Abidjan", organizerId: "pasteur",
+    { id: "e2", title: "Soirée célibataires : se préparer au mariage", category: "Célibataires", image: "/img/e/e16.jpg", at: day(4, 18), durationH: 3, city: "Abidjan", country: "Côte d'Ivoire", place: "Espace Latrille, Cocody", tiers: [tk("Standard", 3000, 4000, 90, 77, "Enseignement, tables de discussion et buffet"), tk("VIP", 6000, 8000, 30, 20, "Table réservée et échange avec l'orateur")], organizer: "CoeurUni Abidjan", organizerId: "pasteur",
       description: "Une soirée pour se rencontrer en vrai, dans un cadre sain. Enseignement court, tables de discussion par thème, puis temps libre autour d'un buffet.",
       program: ["18h00 — Accueil", "18h30 — « Choisir et être choisi », Pasteur Jean Adjovi", "19h15 — Tables de discussion", "20h15 — Buffet et échanges"], goingIds: ["naomi", "emmanuel", "pasteur"] },
-    { id: "e3", title: "Veillée de prière pour les familles", category: "Veillée", image: "/img/e/e9.jpg", at: day(1, 21), durationH: 3, city: "En ligne", country: "", place: "Diffusion sur YouTube", online: true, price: 0, seats: 5000, taken: 1840, organizer: "Paroisse Saint-Joseph de Médina",
+    { id: "e3", title: "Veillée de prière pour les familles", category: "Veillée", image: "/img/e/e9.jpg", at: day(1, 21), durationH: 3, city: "En ligne", country: "", place: "Diffusion sur YouTube", online: true, tiers: [], seats: 5000, taken: 1840, organizer: "Paroisse Saint-Joseph de Médina",
       description: "Trois heures de prière confiées aux familles, aux couples et à ceux qui espèrent en fonder une. Vous pouvez déposer vos intentions avant la veillée.",
       program: ["21h00 — Chapelet et louange", "22h00 — Intentions des membres", "23h00 — Parole et bénédiction"], goingIds: ["esther", "marthe", "ruth", "grace"] },
-    { id: "e4", title: "Conférence « Foi et vie professionnelle »", category: "Conférence", image: "/img/e/e4.jpg", at: day(6, 9), durationH: 8, city: "Paris", country: "France", place: "Espace Charenton, Paris 12e", price: 10000, seats: 400, taken: 233, organizer: "Diaspora Chrétienne de France",
+    { id: "e4", title: "Conférence « Foi et vie professionnelle »", category: "Conférence", image: "/img/e/e4.jpg", at: day(6, 9), durationH: 8, city: "Paris", country: "France", place: "Espace Charenton, Paris 12e", tiers: [tk("Standard", 10000, 13000, 300, 190, "Accès à toute la journée"), tk("Avec déjeuner", 15000, 18000, 80, 35, "Journée et déjeuner sur place"), tk("VIP", 25000, 30000, 20, 8, "Premier rang et déjeuner avec les intervenants")], organizer: "Diaspora Chrétienne de France",
       description: "Une journée avec des entrepreneurs, médecins et enseignants chrétiens de la diaspora. Comment tenir sa foi au travail sans s'en cacher ni l'imposer.",
       program: ["09h00 — Louange d'ouverture", "10h00 — Table ronde : intégrité et carrière", "14h00 — Ateliers par métier", "16h30 — Prière d'envoi"], goingIds: ["priscille", "deborah", "mathieu"] },
-    { id: "e5", title: "Retraite des fiancés", category: "Retraite", image: "/img/e/e11.jpg", at: day(12, 8), durationH: 48, city: "Saly", country: "Sénégal", place: "Centre spirituel Keur Moussa", price: 25000, seats: 40, taken: 31, organizer: "Pastorale familiale de Dakar",
+    { id: "e5", title: "Retraite des fiancés", category: "Retraite", image: "/img/e/e11.jpg", at: day(12, 8), durationH: 48, city: "Saly", country: "Sénégal", place: "Centre spirituel Keur Moussa", tiers: [tk("Chambre partagée", 25000, 25000, 28, 24, "Deux nuits et repas compris"), tk("Chambre individuelle", 40000, 40000, 12, 7, "Deux nuits et repas compris")], organizer: "Pastorale familiale de Dakar",
       description: "Deux jours pour les couples qui se préparent au mariage : dialogue, gestion du budget, belle-famille, prière à deux. Hébergement et repas compris.",
       program: ["Samedi — Se connaître, se parler", "Samedi soir — Veillée des fiancés", "Dimanche — Construire un projet de vie", "Dimanche 15h — Messe d'envoi"], goingIds: ["josue"] },
-    { id: "e6", title: "Concert gospel de fin d'année", category: "Louange", image: "/img/e/e10.jpg", at: day(9, 19), durationH: 3, city: "Kinshasa", country: "RD Congo", place: "Salle Showbuzz, Gombe", price: 5000, seats: 1500, taken: 1100, organizer: "Gospel Kin",
+    { id: "e6", title: "Concert gospel de fin d'année", category: "Louange", image: "/img/e/e8.jpg", at: tonight, presaleEnd: now - H, durationH: 3, city: "Kinshasa", country: "RD Congo", place: "Salle Showbuzz, Gombe", tiers: [tk("Standard", 5000, 7000, 1100, 830, "Placement libre"), tk("VIP", 12000, 15000, 300, 230, "Places assises numérotées"), tk("Carré Or", 20000, 25000, 100, 40, "Premiers rangs et rencontre avec les artistes")], organizer: "Gospel Kin",
       description: "Les grandes voix du gospel kinois réunies pour une soirée. Une partie des recettes finance la scolarité d'enfants de Kimbanseke.",
-      program: ["19h00 — Première partie : chorales des jeunes", "20h00 — Concert", "21h45 — Final commun"], goingIds: ["ruth", "aimee"] },
-    { id: "e7", title: "Camp des jeunes : « Lève-toi »", category: "Jeunesse", image: "/img/e/e6.jpg", at: day(15, 8), durationH: 72, city: "Kpalimé", country: "Togo", place: "Centre d'accueil du Mont Kloto", price: 15000, seats: 200, taken: 148, organizer: "Assemblée Béthel de Lomé", organizerId: "pasteur",
+      program: ["Ouverture des portes une heure avant", "Première partie : chorales des jeunes", "Concert", "Final commun"], goingIds: ["ruth", "aimee"] },
+    { id: "e7", title: "Camp des jeunes : « Lève-toi »", category: "Jeunesse", image: "/img/e/e6.jpg", at: day(15, 8), durationH: 72, city: "Kpalimé", country: "Togo", place: "Centre d'accueil du Mont Kloto", tiers: [tk("Sans transport", 15000, 18000, 120, 90, "Hébergement et repas"), tk("Avec transport", 20000, 23000, 80, 58, "Hébergement, repas et car depuis Lomé")], organizer: "Assemblée Béthel de Lomé", organizerId: "pasteur",
       description: "Trois jours de camp pour les 18-35 ans : enseignements, randonnée, sport et feu de camp. Transport depuis Lomé organisé.",
       program: ["Jour 1 — Installation et veillée", "Jour 2 — Enseignements et randonnée", "Jour 3 — Culte de clôture"], goingIds: ["grace", "pasteur"] },
-    { id: "e8", title: "Maraude solidaire de Noël", category: "Solidarité", image: "/img/e/e15.jpg", at: day(3, 17), durationH: 4, city: "Bruxelles", country: "Belgique", place: "Départ gare du Midi", price: 0, seats: 60, taken: 44, organizer: "La Nouvelle Jérusalem",
+    { id: "e8", title: "Maraude solidaire de Noël", category: "Solidarité", image: "/img/e/e15.jpg", at: day(3, 17), durationH: 4, city: "Bruxelles", country: "Belgique", place: "Départ gare du Midi", tiers: [], seats: 60, taken: 44, organizer: "La Nouvelle Jérusalem",
       description: "Distribution de repas chauds et de couvertures. Venez avec un thermos et des gants. Les dons de vêtements sont acceptés sur place.",
       program: ["17h00 — Préparation des repas", "18h30 — Départ des équipes", "21h00 — Retour et prière"], goingIds: ["sarah", "daniel"] },
-    { id: "e9", title: "Brunch des célibataires chrétiens", category: "Célibataires", image: "/img/e/e18.jpg", at: day(7, 11), durationH: 3, city: "Montréal", country: "Canada", place: "Café Parvis, centre-ville", price: 8000, seats: 50, taken: 50, organizer: "CoeurUni Montréal",
+    { id: "e9", title: "Brunch des célibataires chrétiens", category: "Célibataires", image: "/img/e/e18.jpg", at: day(7, 11), durationH: 3, city: "Montréal", country: "Canada", place: "Café Parvis, centre-ville", tiers: [tk("Standard", 8000, 10000, 50, 50, "Brunch compris")], organizer: "CoeurUni Montréal",
       description: "Un brunch en petit comité pour faire connaissance sans pression. Places limitées pour garder de vraies conversations.",
       program: ["11h00 — Accueil", "11h30 — Brunch et jeux de présentation", "13h00 — Mot de fin et prière"], goingIds: ["elisabeth", "caleb"] },
-    { id: "e10", title: "Culte d'action de grâce inter-églises", category: "Louange", image: "/img/e/e20.jpg", at: day(5, 10), durationH: 3, city: "Douala", country: "Cameroun", place: "Stade de la Réunification", price: 0, seats: 3000, taken: 1250, organizer: "Conseil des Églises de Douala",
+    { id: "e10", title: "Culte d'action de grâce inter-églises", category: "Louange", image: "/img/e/e20.jpg", at: day(5, 10), durationH: 3, city: "Douala", country: "Cameroun", place: "Stade de la Réunification", tiers: [], seats: 3000, taken: 1250, organizer: "Conseil des Églises de Douala",
       description: "Catholiques, protestants et évangéliques rendent grâce ensemble pour l'année écoulée.",
       program: ["10h00 — Procession d'entrée", "10h30 — Louange et parole", "12h30 — Offrande pour les orphelinats"], goingIds: ["samuel"] },
   ];
+  return raw.map((e) => {
+    const sum = (k: "seats" | "taken") => e.tiers.reduce((n, t) => n + t[k], 0);
+    const midnight = new Date(e.at);
+    midnight.setHours(0, 0, 0, 0);
+    return { ...e, seats: e.tiers.length ? sum("seats") : e.seats ?? 0, taken: e.tiers.length ? sum("taken") : e.taken ?? 0, presaleEnd: e.presaleEnd ?? midnight.getTime() };
+  });
 }
 
 // ---------- Spiritualité ----------

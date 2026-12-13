@@ -6,6 +6,7 @@ import {
   AUTO_REPLIES, BOOSTS, CEvent, COMMUNITY_ONLY, Comment, FREE_LIKES_PER_DAY, Gender, MEMBERS, PRAYER_QUOTA, PREMIUM_PLANS, Post, PostKind, Prayer,
   REFERRAL_GOAL, Story, byId, seedEvents, seedPosts, seedPrayers, seedStories,
 } from "./data";
+import { tierPrice } from "./events";
 import { uid } from "./utils";
 
 export type Me = {
@@ -20,7 +21,7 @@ export type Message = { id: string; from: "me" | "them"; text: string; at: numbe
 export type Match = { memberId: string; at: number };
 export type Filters = { country: string; city: string; ageMin: number; ageMax: number; confession: string; intent: string; certifiedOnly: boolean; onlineOnly: boolean; practice: string };
 type QueueItem = { id: string; kind: "likeback" | "typing" | "reply" | "friendAccept" | "certified" | "firstMessage"; at: number; memberId?: string };
-export type Ticket = { eventId: string; code: string; at: number };
+export type Ticket = { eventId: string; code: string; at: number; tierId?: string; tierName?: string; qty: number; paid: number };
 export type Report = { id: string; kind: string; targetId: string; reason: string; at: number };
 
 export const DEFAULT_FILTERS: Filters = { country: "", city: "", ageMin: 22, ageMax: 45, confession: "", intent: "", certifiedOnly: false, onlineOnly: false, practice: "" };
@@ -99,7 +100,7 @@ type Actions = {
   prayerLeft: () => { ecrit: number; audio: number };
   addPrayer: (kind: "ecrit" | "audio", text: string, audioSec?: number) => boolean;
   support: (id: string) => void;
-  rsvp: (eventId: string) => void;
+  rsvp: (eventId: string, tierId?: string, qty?: number) => void;
   cancelRsvp: (eventId: string) => void;
   toggleInterested: (eventId: string) => void;
   proposeEvent: (e: Omit<CEvent, "id" | "taken" | "goingIds" | "mine" | "pending">) => void;
@@ -323,15 +324,24 @@ export const useStore = create<Store>()(
         },
         support: (id) => set((s) => ({ prayers: s.prayers.map((p) => (p.id === id ? { ...p, supported: !p.supported, supports: p.supports + (p.supported ? -1 : 1) } : p)) })),
 
-        rsvp: (eventId) => set((s) => {
-          if (s.tickets.some((t) => t.eventId === eventId)) return {};
+        rsvp: (eventId, tierId, qty = 1) => set((s) => {
+          const e = s.events.find((x) => x.id === eventId);
+          if (!e || s.tickets.some((t) => t.eventId === eventId)) return {};
+          const tier = e.tiers.find((t) => t.id === tierId);
           return {
-            tickets: [...s.tickets, { eventId, code: "CU-" + uid().slice(0, 6).toUpperCase(), at: Date.now() }],
-            events: s.events.map((e) => (e.id === eventId ? { ...e, taken: e.taken + 1 } : e)),
+            tickets: [...s.tickets, { eventId, code: "CU-" + uid().slice(0, 6).toUpperCase(), at: Date.now(), tierId: tier?.id, tierName: tier?.name, qty, paid: tier ? tierPrice(e, tier) * qty : 0 }],
+            events: s.events.map((x) => (x.id === eventId ? { ...x, taken: x.taken + qty, tiers: x.tiers.map((t) => (t.id === tier?.id ? { ...t, taken: t.taken + qty } : t)) } : x)),
             interested: s.interested.filter((x) => x !== eventId),
           };
         }),
-        cancelRsvp: (eventId) => set((s) => ({ tickets: s.tickets.filter((t) => t.eventId !== eventId), events: s.events.map((e) => (e.id === eventId ? { ...e, taken: Math.max(0, e.taken - 1) } : e)) })),
+        cancelRsvp: (eventId) => set((s) => {
+          const tk = s.tickets.find((t) => t.eventId === eventId);
+          if (!tk) return {};
+          return {
+            tickets: s.tickets.filter((t) => t.eventId !== eventId),
+            events: s.events.map((e) => (e.id === eventId ? { ...e, taken: Math.max(0, e.taken - tk.qty), tiers: e.tiers.map((t) => (t.id === tk.tierId ? { ...t, taken: Math.max(0, t.taken - tk.qty) } : t)) } : e)),
+          };
+        }),
         toggleInterested: (eventId) => set((s) => ({ interested: s.interested.includes(eventId) ? s.interested.filter((x) => x !== eventId) : [...s.interested, eventId] })),
         proposeEvent: (e) => set((s) => ({ events: [{ ...e, id: uid(), taken: 0, goingIds: [], mine: true, pending: true }, ...s.events] })),
 
@@ -442,14 +452,14 @@ export const useStore = create<Store>()(
           set({
             seededAt: now,
             stories: [...mineStories, ...seedStories(now)],
-            events: s.events.map((e) => (e.at < now + 864e5 ? { ...e, at: e.at + days * 864e5 } : e)),
+            events: s.events.map((e) => (e.at < now + 864e5 ? { ...e, at: e.at + days * 864e5, presaleEnd: e.presaleEnd + days * 864e5 } : e)),
           });
         },
       };
     },
     {
       name: "coeuruni-prototype-v1",
-      version: 3,
+      version: 4,
       partialize: (s) => {
         const { typing, banner, toast, matchReveal, ...rest } = s;
         void typing; void banner; void toast; void matchReveal;

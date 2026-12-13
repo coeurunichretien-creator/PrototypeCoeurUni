@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowBendUpLeft, ChatCircle, CheckCircle, CreditCard, DotsThree, Flag, HandsPraying, Lock, PaperPlaneRight, Play, Prohibit, ShareFat, Smiley, Trash, DeviceMobile } from "@phosphor-icons/react";
+import { ArrowBendUpLeft, ChatCircle, CheckCircle, DotsThree, Flag, HandsPraying, Lock, PaperPlaneRight, Play, Prohibit, ShareFat, Smiley, Trash } from "@phosphor-icons/react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Comment, Post, Prayer, REACTIONS } from "@/lib/data";
@@ -11,11 +11,20 @@ import { AudioPlayer, Btn, Certified, Field, IconBtn, Portrait, Row, Sheet, useW
 /* ---------- Paiement simulé (Mobile Money et carte) ---------- */
 
 const METHODS = [
-  { id: "om", name: "Orange Money", color: "#ff7900", kind: "mobile" },
-  { id: "wave", name: "Wave", color: "#1dc4ff", kind: "mobile" },
-  { id: "mtn", name: "MTN MoMo", color: "#ffcb05", kind: "mobile" },
-  { id: "card", name: "Carte bancaire", color: "#3d2469", kind: "card" },
+  { id: "om", name: "Orange Money", kind: "mobile", logos: ["/img/pay/orange-money.svg"], fill: false },
+  { id: "wave", name: "Wave", kind: "mobile", logos: ["/img/pay/wave.png"], fill: true },
+  { id: "mtn", name: "MTN MoMo", kind: "mobile", logos: ["/img/pay/mtn-momo.png"], fill: true },
+  { id: "card", name: "Carte bancaire", kind: "card", logos: ["/img/pay/visa.svg", "/img/pay/mastercard.svg"], fill: false },
 ] as const;
+
+function PayLogo({ m, size = 44 }: { m: (typeof METHODS)[number]; size?: number }) {
+  return (
+    <span className={cx("flex shrink-0 flex-col items-center justify-center gap-1 overflow-hidden rounded-xl bg-white", !m.fill && "border border-line p-1.5")} style={{ width: size, height: size }}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      {m.logos.map((src) => <img key={src} src={src} alt="" className={m.fill ? "h-full w-full object-cover" : m.logos.length > 1 ? "max-h-[13px] w-full object-contain" : "h-full w-full object-contain"} />)}
+    </span>
+  );
+}
 
 export function PaySheet({ open, onClose, label, amount, onPaid }: { open: boolean; onClose: () => void; label: string; amount: number; onPaid: () => void }) {
   const [step, setStep] = useState<"method" | "details" | "wait" | "done">("method");
@@ -44,10 +53,8 @@ export function PaySheet({ open, onClose, label, amount, onPaid }: { open: boole
           <div className="space-y-2">
             {METHODS.map((m) => (
               <button key={m.id} onClick={() => setMethod(m)} className={cx("flex w-full items-center gap-3 rounded-2xl border-2 p-3.5 text-left transition", method.id === m.id ? "border-brand-500 bg-brand-50/60" : "border-line")}>
-                <span className="grid h-10 w-10 place-items-center rounded-xl text-white" style={{ background: m.color }}>
-                  {m.kind === "card" ? <CreditCard size={20} weight="fill" /> : <DeviceMobile size={20} weight="fill" />}
-                </span>
-                <span className="flex-1 text-[16px] font-medium">{m.name}</span>
+                <PayLogo m={m} />
+                <span className="flex-1"><span className="block text-[16px] font-medium">{m.name}</span>{m.kind === "card" && <span className="block text-[13px] text-muted">Visa, Mastercard</span>}</span>
                 <span className={cx("grid h-5 w-5 place-items-center rounded-full border-2", method.id === m.id ? "border-brand-500" : "border-line")}>{method.id === m.id && <span className="h-2.5 w-2.5 rounded-full bg-brand-500" />}</span>
               </button>
             ))}
@@ -57,6 +64,7 @@ export function PaySheet({ open, onClose, label, amount, onPaid }: { open: boole
       )}
       {step === "details" && (
         <>
+          <div className="mb-4 flex items-center gap-3"><PayLogo m={method} size={40} /><span className="text-[16px] font-semibold">{method.name}</span></div>
           {method.kind === "mobile" ? (
             <Field label={`Numéro ${method.name}`} inputMode="tel" placeholder="77 123 45 67" value={phone} onChange={(e) => setPhone(e.target.value)} hint="Vous recevrez une demande de validation sur ce téléphone." autoFocus />
           ) : (
@@ -72,9 +80,9 @@ export function PaySheet({ open, onClose, label, amount, onPaid }: { open: boole
       )}
       {step === "wait" && (
         <div className="flex flex-col items-center py-8 text-center">
-          <span className="relative grid h-16 w-16 place-items-center">
+          <span className="relative grid h-[76px] w-[76px] place-items-center">
             <span className="absolute inset-0 animate-spin rounded-full border-4 border-brand-100 border-t-brand-500" />
-            <DeviceMobile size={26} className="text-brand-500" />
+            <PayLogo m={method} size={38} />
           </span>
           <p className="mt-5 font-display text-[19px] font-semibold">{method.kind === "mobile" ? "Validez sur votre téléphone" : "Vérification en cours"}</p>
           <p className="mt-1.5 max-w-[30ch] text-[15px] text-muted">{method.kind === "mobile" ? `Saisissez votre code secret ${method.name} pour confirmer.` : "Nous confirmons le paiement auprès de votre banque."}</p>

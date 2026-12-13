@@ -1,5 +1,6 @@
 "use client";
 
+import { Plus, Trash } from "@phosphor-icons/react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { MultiChips } from "@/components/profile";
@@ -8,18 +9,28 @@ import { COUNTRIES, EVENT_CATEGORIES, EventCategory } from "@/lib/data";
 import { useStore } from "@/lib/store";
 import { cx } from "@/lib/utils";
 
+type Tier = { name: string; presale: string; door: string; seats: string };
+
 const COVERS = ["/img/e/e9.jpg", "/img/e/e1.jpg", "/img/e/e4.jpg", "/img/e/e6.jpg", "/img/e/e18.jpg", "/img/e/e20.jpg"];
 
 export default function ProposerEvenement() {
   const router = useRouter();
   const me = useStore((s) => s.me)!;
   const { proposeEvent, say } = useStore.getState();
-  const [f, setF] = useState({ title: "", category: "" as EventCategory | "", date: "", time: "18:00", online: false, country: me.country, city: me.city, place: "", free: true, price: "", seats: "100", description: "", image: COVERS[0] });
+  const [f, setF] = useState({ title: "", category: "" as EventCategory | "", date: "", time: "18:00", online: false, country: me.country, city: me.city, place: "", free: true, seats: "100", description: "", image: COVERS[0] });
+  const [tiers, setTiers] = useState<Tier[]>([{ name: "Standard", presale: "", door: "", seats: "100" }]);
   const up = (p: Partial<typeof f>) => setF((x) => ({ ...x, ...p }));
+  const upTier = (i: number, p: Partial<Tier>) => setTiers((l) => l.map((t, j) => (j === i ? { ...t, ...p } : t)));
+  const num = (v: string) => v.replace(/\D/g, "");
+  const tiersOk = tiers.every((t) => t.name.trim().length >= 2 && +t.presale > 0 && +t.seats > 0 && (!t.door || +t.door >= +t.presale));
+  const nextName = ["Standard", "VIP", "Étudiant", "Couple"].find((n) => !tiers.some((t) => t.name.trim().toLowerCase() === n.toLowerCase())) ?? "";
   const at = f.date ? new Date(`${f.date}T${f.time || "18:00"}`).getTime() : 0;
-  const valid = f.title.trim().length >= 5 && !!f.category && at > Date.now() && f.place.trim().length >= 3 && (f.online || !!f.city) && f.description.trim().length >= 20 && (f.free || +f.price > 0);
+  const valid = f.title.trim().length >= 5 && !!f.category && at > Date.now() && f.place.trim().length >= 3 && (f.online || !!f.city) && f.description.trim().length >= 20 && (f.free ? +f.seats > 0 : tiersOk);
   const submit = () => {
-    proposeEvent({ title: f.title.trim(), category: f.category as EventCategory, image: f.image, at, durationH: 3, city: f.online ? "En ligne" : f.city, country: f.online ? "" : f.country, place: f.place.trim(), online: f.online, price: f.free ? 0 : +f.price, seats: +f.seats || 100, organizer: `${me.firstName} ${me.lastName}`.trim(), description: f.description.trim(), program: [] });
+    const midnight = new Date(at);
+    midnight.setHours(0, 0, 0, 0);
+    const list = f.free ? [] : tiers.map((t, i) => ({ id: `t${i}`, name: t.name.trim(), presale: +t.presale, door: +t.door || +t.presale, seats: +t.seats, taken: 0 }));
+    proposeEvent({ title: f.title.trim(), category: f.category as EventCategory, image: f.image, at, durationH: 3, city: f.online ? "En ligne" : f.city, country: f.online ? "" : f.country, place: f.place.trim(), online: f.online, tiers: list, presaleEnd: midnight.getTime(), seats: f.free ? +f.seats || 100 : list.reduce((n, t) => n + t.seats, 0), organizer: `${me.firstName} ${me.lastName}`.trim(), description: f.description.trim(), program: [] });
     say("Événement envoyé pour validation");
     router.replace("/evenements");
   };
@@ -43,10 +54,30 @@ export default function ProposerEvenement() {
         )}
         <Field label={f.online ? "Plateforme de diffusion" : "Lieu"} value={f.place} onChange={(e) => up({ place: e.target.value })} placeholder={f.online ? "YouTube, Zoom…" : "Paroisse, salle, adresse"} />
         <div className="flex items-center justify-between rounded-2xl border border-line px-4 py-3"><span className="text-[15.5px] font-medium">Entrée gratuite</span><Toggle label="Entrée gratuite" on={f.free} onChange={(free) => up({ free })} /></div>
-        <div className="grid grid-cols-2 gap-3">
-          {!f.free && <Field label="Prix (FCFA)" inputMode="numeric" value={f.price} onChange={(e) => up({ price: e.target.value.replace(/\D/g, "") })} placeholder="2000" />}
-          <Field label="Nombre de places" inputMode="numeric" value={f.seats} onChange={(e) => up({ seats: e.target.value.replace(/\D/g, "") })} className={f.free ? "col-span-2" : ""} />
-        </div>
+        {f.free ? (
+          <Field label="Nombre de places" inputMode="numeric" value={f.seats} onChange={(e) => up({ seats: num(e.target.value) })} />
+        ) : (
+          <div>
+            <span className="block text-[14px] font-medium">Types de billets</span>
+            <p className="mt-0.5 text-[13.5px] leading-snug text-muted">Le prix prévente s'applique jusqu'à la veille. Laissez le prix jour J vide s'il est identique.</p>
+            <div className="mt-2.5 space-y-3">
+              {tiers.map((t, i) => (
+                <div key={i} className="space-y-3 rounded-[20px] border border-line p-3.5">
+                  <div className="flex items-end gap-2">
+                    <Field label="Nom du billet" value={t.name} onChange={(e) => upTier(i, { name: e.target.value })} placeholder="Standard, VIP…" maxLength={24} className="flex-1" />
+                    {tiers.length > 1 && <button aria-label={`Supprimer le billet ${t.name}`} onClick={() => setTiers((l) => l.filter((_, j) => j !== i))} className="mb-1 grid h-11 w-11 shrink-0 place-items-center rounded-full text-danger transition hover:bg-danger/10"><Trash size={19} /></button>}
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <Field label="Prévente (FCFA)" inputMode="numeric" value={t.presale} onChange={(e) => upTier(i, { presale: num(e.target.value) })} placeholder="2000" />
+                    <Field label="Jour J (FCFA)" inputMode="numeric" value={t.door} onChange={(e) => upTier(i, { door: num(e.target.value) })} placeholder={t.presale || "3000"} error={t.door && +t.door < +t.presale ? "Inférieur à la prévente" : undefined} />
+                  </div>
+                  <Field label="Places pour ce billet" inputMode="numeric" value={t.seats} onChange={(e) => upTier(i, { seats: num(e.target.value) })} />
+                </div>
+              ))}
+            </div>
+            {tiers.length < 4 && <button onClick={() => setTiers((l) => [...l, { name: nextName, presale: "", door: "", seats: "50" }])} className="mt-3 flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-brand-300 py-3 text-[15px] font-semibold text-brand-600 transition active:scale-[0.99]"><Plus size={17} weight="bold" />Ajouter un type de billet</button>}
+          </div>
+        )}
         <Area label="Description" rows={4} maxLength={600} value={f.description} onChange={(e) => up({ description: e.target.value })} placeholder="À qui s'adresse l'événement, ce qui s'y passera, ce qu'il faut apporter…" />
         <div>
           <span className="mb-2 block text-[14px] font-medium">Image de couverture</span>
