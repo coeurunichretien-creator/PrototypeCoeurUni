@@ -2,8 +2,9 @@
 
 import { ArrowLeft, BookmarkSimple, CalendarPlus, Clock, MapPin, Minus, Plus, ShareFat, Ticket, UsersThree, VideoCamera } from "@phosphor-icons/react";
 import { useParams, useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { DateBlock, FriendsGoing, TicketCode, seatsLabel } from "@/components/events";
+import { seatCode, ticketImage } from "@/lib/ticket";
 import { PaySheet, shareLink } from "@/components/shared";
 import { Btn, Missing, Portrait, Sheet } from "@/components/ui";
 import { byId } from "@/lib/data";
@@ -26,6 +27,9 @@ export default function EventDetail() {
   const [tierId, setTierId] = useState("");
   const [qty, setQty] = useState(1);
   const [withdraw, setWithdraw] = useState(false);
+  const [seat, setSeat] = useState(0);
+  const [sharing, setSharing] = useState(false);
+  const rail = useRef<HTMLDivElement>(null);
   if (!e) return <Missing title="Événement introuvable" text="Il a peut-être été retiré par son organisateur." />;
   const d = eventDate(e.at);
   const seats = seatsLabel(e);
@@ -50,6 +54,30 @@ export default function EventDetail() {
     a.click();
     URL.revokeObjectURL(a.href);
     say("Fichier agenda téléchargé");
+  };
+  const places = ticket?.qty ?? 1;
+  const shareTicket = async () => {
+    if (!ticket) return;
+    const k = Math.min(seat, places - 1);
+    setSharing(true);
+    const blob = await ticketImage({ category: e.category, title: e.title, when: `${d.full.charAt(0).toUpperCase()}${d.full.slice(1)}, ${d.time}`, where: e.online ? e.place : `${e.place}, ${e.city}`, holder: `${me?.firstName ?? ""} ${me?.lastName ?? ""}`.trim(), tier: ticket.tierName, index: k, qty: places, code: seatCode(ticket.code, k, places) });
+    setSharing(false);
+    if (!blob) return say("Le billet n'a pas pu être préparé", "warn");
+    const file = new File([blob], `billet-coeuruni-${seatCode(ticket.code, k, places)}.png`, { type: "image/png" });
+    try {
+      if (navigator.canShare?.({ files: [file] })) {
+        await navigator.share({ files: [file], title: `Billet pour ${e.title}`, text: `Voici ton billet pour « ${e.title} », ${d.full} à ${d.time}.` });
+        return say("Billet partagé");
+      }
+    } catch (err) {
+      if ((err as Error)?.name === "AbortError") return;
+    }
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(file);
+    a.download = file.name;
+    a.click();
+    URL.revokeObjectURL(a.href);
+    say("Billet enregistré en image, prêt à être envoyé");
   };
   const presaleEnd = eventDate(e.presaleEnd - 60_000);
   const pick = (id?: string) => {
@@ -167,7 +195,7 @@ export default function EventDetail() {
         <div><div className="font-display text-[20px] font-semibold leading-none">{e.tiers.length > 1 && <span className="mr-1 text-[13px] font-medium text-muted">Dès</span>}{fcfa(fromPrice(e))}</div><div className="mt-1 text-[12.5px] text-muted">{!paid ? "Entrée libre" : !presale ? "par personne" : door ? "tarif jour J" : "tarif prévente"}</div></div>
         {e.pending ? <Btn tone="soft" className="flex-1" onClick={() => setWithdraw(true)}>Retirer ma proposition</Btn>
           : ended ? <Btn disabled className="flex-1">Événement terminé</Btn>
-          : ticket ? <Btn tone="soft" className="flex-1" onClick={() => setShowTicket(true)}><Ticket size={20} />Voir mon billet</Btn>
+          : ticket ? <Btn tone="soft" className="flex-1" onClick={() => setShowTicket(true)}><Ticket size={20} />{places > 1 ? "Voir mes billets" : "Voir mon billet"}</Btn>
           : seats.full ? <Btn tone="soft" className="flex-1" onClick={() => { toggleInterested(e.id); say(saved ? "Retiré de vos événements" : "Nous vous préviendrons si une place se libère"); }}>{saved ? "Alerte activée" : "Complet, me prévenir"}</Btn>
           : <Btn className="flex-1" onClick={book}>{paid ? "Choisir mon billet" : "Je participe"}</Btn>}
       </div>
@@ -198,25 +226,41 @@ export default function EventDetail() {
         <div className="mt-4 flex items-baseline justify-between px-1"><span className="text-[15px] text-muted">Total{presale ? (door ? ", tarif jour J" : ", tarif prévente") : ""}</span><span className="font-display text-[22px] font-semibold">{fcfa(total)}</span></div>
         <Btn full className="mt-4" disabled={!tier} onClick={() => { setChoose(false); setPay(true); }}>Payer {fcfa(total)}</Btn>
       </Sheet>
-      <Sheet open={showTicket && !!ticket} onClose={() => setShowTicket(false)} title="Votre billet">
+      <Sheet open={showTicket && !!ticket} onClose={() => setShowTicket(false)} title={places > 1 ? "Vos billets" : "Votre billet"}>
         {ticket && (
           <>
-            <div className="overflow-hidden rounded-[24px] bg-brand-50">
-              <div className="p-5">
-                <p className="text-[13.5px] font-semibold text-brand-600">{e.category}</p>
-                <p className="mt-1 font-display text-[20px] font-semibold leading-tight">{e.title}</p>
-                <p className="mt-2 text-[14.5px] first-letter:uppercase text-ink/80">{d.full}, {d.time}</p>
-                <p className="text-[14.5px] text-ink/80">{e.online ? e.place : `${e.place}, ${e.city}`}</p>
-              </div>
-              <div className="relative border-t-2 border-dashed border-brand-200">
-                <span className="absolute -left-3 -top-3 h-6 w-6 rounded-full bg-white" /><span className="absolute -right-3 -top-3 h-6 w-6 rounded-full bg-white" />
-              </div>
-              <div className="flex items-center gap-5 p-5">
-                <span className="rounded-2xl bg-white p-2.5"><TicketCode code={ticket.code} /></span>
-                <span><span className="block text-[13px] text-muted">Participant</span><span className="block text-[16px] font-semibold">{me?.firstName} {me?.lastName}</span>{ticket.tierName && <><span className="mt-2 block text-[13px] text-muted">Billet</span><span className="block text-[15px] font-semibold">{ticket.tierName}{ticket.qty > 1 && `, ${ticket.qty} places`}</span></>}<span className="mt-2 block text-[13px] text-muted">Référence</span><span className="block font-display text-[19px] font-semibold tracking-wide text-brand-800">{ticket.code}</span></span>
-              </div>
+            {places > 1 && <p className="mb-3 text-[14.5px] leading-snug text-muted">Vous avez {places} billets. Chaque place a son propre QR code : faites glisser pour les voir, et envoyez le sien à chaque personne.</p>}
+            <div ref={rail} onScroll={(ev) => setSeat(Math.round(ev.currentTarget.scrollLeft / ev.currentTarget.clientWidth))} className="no-scrollbar -mx-4 flex snap-x snap-mandatory overflow-x-auto">
+              {Array.from({ length: places }, (_, k) => {
+                const code = seatCode(ticket.code, k, places);
+                return (
+                  <div key={code} className="w-full shrink-0 snap-center px-4" aria-label={places > 1 ? `Billet ${k + 1} sur ${places}` : undefined}>
+                    <div className="overflow-hidden rounded-[24px] bg-brand-50">
+                      <div className="p-5">
+                        <p className="flex items-center justify-between text-[13.5px] font-semibold text-brand-600"><span>{e.category}</span>{places > 1 && <span className="rounded-full bg-white px-2.5 py-1 text-brand-700">Billet {k + 1} sur {places}</span>}</p>
+                        <p className="mt-1 font-display text-[20px] font-semibold leading-tight">{e.title}</p>
+                        <p className="mt-2 text-[14.5px] first-letter:uppercase text-ink/80">{d.full}, {d.time}</p>
+                        <p className="text-[14.5px] text-ink/80">{e.online ? e.place : `${e.place}, ${e.city}`}</p>
+                      </div>
+                      <div className="relative border-t-2 border-dashed border-brand-200">
+                        <span className="absolute -left-3 -top-3 h-6 w-6 rounded-full bg-white" /><span className="absolute -right-3 -top-3 h-6 w-6 rounded-full bg-white" />
+                      </div>
+                      <div className="flex items-center gap-4 p-5">
+                        <span className="shrink-0 rounded-2xl bg-white p-2.5"><TicketCode code={code} /></span>
+                        <span className="min-w-0"><span className="block text-[13px] text-muted">{places > 1 ? "Réservé par" : "Participant"}</span><span className="block truncate text-[16px] font-semibold">{me?.firstName} {me?.lastName}</span>{ticket.tierName && <><span className="mt-2 block text-[13px] text-muted">Billet</span><span className="block text-[15px] font-semibold">{ticket.tierName}</span></>}<span className="mt-2 block text-[13px] text-muted">Référence</span><span className="block font-display text-[18px] font-semibold tracking-wide text-brand-800">{code}</span></span>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
-            <Btn full tone="soft" className="mt-4" onClick={toAgenda}><CalendarPlus size={20} />Ajouter à mon agenda</Btn>
+            {places > 1 && (
+              <div className="mt-3 flex justify-center gap-1.5">
+                {Array.from({ length: places }, (_, k) => <button key={k} aria-label={`Afficher le billet ${k + 1}`} aria-current={k === seat} onClick={() => rail.current?.scrollTo({ left: k * rail.current.clientWidth, behavior: "smooth" })} className="grid h-6 w-6 place-items-center"><span className={cx("h-2 rounded-full transition-all", k === seat ? "w-5 bg-brand-500" : "w-2 bg-brand-200")} /></button>)}
+              </div>
+            )}
+            <Btn full className="mt-4" disabled={sharing} onClick={shareTicket}><ShareFat size={20} />{places > 1 ? `Partager le billet ${Math.min(seat, places - 1) + 1}` : "Partager mon billet"}</Btn>
+            <Btn full tone="soft" className="mt-2.5" onClick={toAgenda}><CalendarPlus size={20} />Ajouter à mon agenda</Btn>
             <button onClick={() => { setShowTicket(false); setCancel(true); }} className="mt-2 w-full py-2.5 text-center text-[14.5px] font-medium text-danger">Annuler ma participation</button>
           </>
         )}

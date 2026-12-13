@@ -30,7 +30,7 @@ export default function Connexion() {
         <div className="mt-1 text-right"><Link href="/mot-de-passe-oublie" className="inline-block py-2 text-[14.5px] font-medium text-brand-600">Mot de passe oublié ?</Link></div>
         {error && <p role="alert" className="mt-4 rounded-2xl bg-danger-50 px-4 py-3 text-[14.5px] leading-snug text-danger">{error}</p>}
         <Btn full className="mt-5" type="submit">Se connecter</Btn>
-        <Divider>ou continuer avec</Divider>
+        <Divider>ou</Divider>
         <SocialButtons mode="in" />
         <p className="mt-7 text-center text-[15px] text-muted">Pas encore membre ? <Link href="/inscription" className="inline-block py-2 font-semibold text-brand-600">Créer mon compte</Link></p>
       </form>

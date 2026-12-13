@@ -52,7 +52,7 @@ export default function Messages() {
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center gap-1"><span className="truncate text-[16.5px] font-semibold">{m.firstName}</span>{m.certified && <Certified size={15} />}<span className={cx("ml-auto shrink-0 text-[12.5px]", n ? "font-semibold text-brand-600" : "text-faint")}>{chatDay(last.at)}</span></span>
                       <span className="mt-0.5 flex items-center gap-2">
-                        <span className={cx("min-w-0 flex-1 truncate text-[14.5px]", typing[memberId] ? "font-medium text-brand-600" : n ? "font-semibold text-ink" : "text-muted")}>{typing[memberId] ? "écrit…" : `${last.from === "me" ? "Vous : " : ""}${last.text}`}</span>
+                        <span className={cx("min-w-0 flex-1 truncate text-[14.5px]", typing[memberId] ? "font-medium text-brand-600" : n ? "font-semibold text-ink" : "text-muted")}>{typing[memberId] ? "écrit…" : `${last.from === "me" ? "Vous : " : ""}${last.text || (last.image ? "Photo" : last.video ? "Vidéo" : "")}`}</span>
                         {n > 0 && <span className="grid h-[22px] min-w-[22px] shrink-0 place-items-center rounded-full bg-brand-500 px-1.5 text-[12px] font-bold text-white">{n}</span>}
                       </span>
                     </span>

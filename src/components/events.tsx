@@ -1,5 +1,6 @@
 "use client";
 
+import { qrMatrix } from "@/lib/ticket";
 import { MapPin, VideoCamera } from "@phosphor-icons/react";
 import Link from "next/link";
 import { CEvent, byId } from "@/lib/data";
@@ -80,20 +81,11 @@ export function EventCard({ e, big }: { e: CEvent; big?: boolean }) {
 }
 
 /** Motif décoratif de billet, dérivé du code (ce n'est pas un vrai QR code). */
-export function TicketCode({ code }: { code: string }) {
-  let h = 0;
-  for (const c of code) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-  const cells = Array.from({ length: 121 }, (_, i) => {
-    const x = i % 11, y = Math.floor(i / 11);
-    const corner = (x < 3 && y < 3) || (x > 7 && y < 3) || (x < 3 && y > 7);
-    if (corner) return !(x % 8 === 1 && y % 8 === 1) || true;
-    h = (h * 1103515245 + 12345) >>> 0;
-    return (h >> 16) % 5 < 2;
-  });
+export function TicketCode({ code, className = "h-28 w-28" }: { code: string; className?: string }) {
+  const m = qrMatrix(code);
   return (
-    <svg viewBox="0 0 11 11" className="h-28 w-28" aria-label={`Billet ${code}`} shapeRendering="crispEdges">
-      {cells.map((on, i) => on && <rect key={i} x={i % 11} y={Math.floor(i / 11)} width="1" height="1" fill="#281746" />)}
-      {[[0, 0], [8, 0], [0, 8]].map(([x, y]) => <rect key={`${x}${y}`} x={x + 1} y={y + 1} width="1" height="1" fill="#fff" />)}
+    <svg viewBox={`0 0 ${m.length} ${m.length}`} className={className} role="img" aria-label={`QR code du billet ${code}`} shapeRendering="crispEdges">
+      {m.map((row, r) => row.map((on, c) => on && <rect key={`${r}-${c}`} x={c} y={r} width="1" height="1" fill="#281746" />))}
     </svg>
   );
 }

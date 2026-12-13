@@ -17,7 +17,8 @@ export type Me = {
 
 export type NotifType = "like" | "match" | "message" | "comment" | "ami" | "recompense" | "priere" | "evenement" | "compte";
 export type Notif = { id: string; type: NotifType; title: string; text: string; at: number; read: boolean; href: string; actorId?: string };
-export type Message = { id: string; from: "me" | "them"; text: string; at: number };
+export type MessageMedia = { image?: string; video?: { poster: string; sec: number } };
+export type Message = { id: string; from: "me" | "them"; text: string; at: number } & MessageMedia;
 export type Match = { memberId: string; at: number };
 export type Filters = { country: string; city: string; ageMin: number; ageMax: number; confession: string; intent: string; certifiedOnly: boolean; onlineOnly: boolean; practice: string };
 type QueueItem = { id: string; kind: "likeback" | "typing" | "reply" | "friendAccept" | "certified" | "firstMessage" | "eventOk"; at: number; memberId?: string };
@@ -86,7 +87,7 @@ type Actions = {
   rewind: (id?: string) => void;
   seeLikes: () => void;
   closeMatchReveal: () => void;
-  sendMessage: (memberId: string, text: string) => void;
+  sendMessage: (memberId: string, text: string, media?: MessageMedia) => string;
   openChat: (memberId: string) => void;
   unmatch: (memberId: string) => void;
   sendFriend: (id: string) => void;
@@ -272,9 +273,9 @@ export const useStore = create<Store>()(
         seeLikes: () => set((s) => ({ seenLikes: s.likedMe })),
         closeMatchReveal: () => set({ matchReveal: null }),
 
-        sendMessage: (memberId, text) => {
+        sendMessage: (memberId, text, media) => {
           const s = get();
-          const msg: Message = { id: uid(), from: "me", text, at: Date.now() };
+          const msg: Message = { id: uid(), from: "me", text, at: Date.now(), ...media };
           const n = (s.chats[memberId] ?? []).filter((m) => m.from === "me").length;
           set({
             chats: { ...s.chats, [memberId]: [...(s.chats[memberId] ?? []), msg] },
@@ -284,6 +285,7 @@ export const useStore = create<Store>()(
               { id: uid(), kind: "reply", at: Date.now() + 3600 + (n % 3) * 900, memberId },
             ],
           });
+          return msg.id;
         },
         openChat: (memberId) => set((s) => {
           const stale = s.notifs.some((n) => !n.read && n.type === "message" && n.actorId === memberId);
@@ -434,8 +436,11 @@ export const useStore = create<Store>()(
               if (q.kind === "likeback" && !get().blocked.includes(id)) makeMatch(id, false);
               if (q.kind === "typing") set((st) => ({ typing: { ...st.typing, [id]: true } }));
               if (q.kind === "reply") {
-                const n = (get().chats[id] ?? []).filter((m) => m.from === "them").length;
-                receive(id, AUTO_REPLIES[n % AUTO_REPLIES.length], activeChat);
+                const thread = get().chats[id] ?? [];
+                const n = thread.filter((m) => m.from === "them").length;
+                const last = thread.at(-1);
+                const media = last?.from === "me" && !last.text ? (last.image ? "Merci pour la photo, elle me fait sourire 😊 Elle a été prise où ?" : last.video ? "Je viens de regarder ta vidéo, merci de la partager 🙏 Raconte-moi !" : null) : null;
+                receive(id, media ?? AUTO_REPLIES[n % AUTO_REPLIES.length], activeChat);
               }
               if (q.kind === "firstMessage" && get().matches.some((m) => m.memberId === id) && !(get().chats[id]?.length)) {
                 receive(id, `Bonjour ${get().me!.firstName} ! Quelle joie ce Match 🙏 Comment se passe ta semaine ?`, activeChat);

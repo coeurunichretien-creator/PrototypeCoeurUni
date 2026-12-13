@@ -52,14 +52,14 @@ export default function QuizPlay() {
         <p className="text-[14px] font-medium text-brand-600">{quiz.level}</p>
         <h1 className="mt-2 font-display text-[24px] font-semibold leading-[1.2]">{q.q}</h1>
         <div className="mt-6 space-y-2.5">
-          {order[i].map((k) => {
+          {order[i].map((k, pos) => {
             const o = q.options[k];
             const right = picked !== null && k === q.answer;
             const wrong = picked === k && k !== q.answer;
             return (
               <button key={o} disabled={picked !== null} onClick={() => { setPicked(k); if (k === q.answer) setScore(score + 1); }}
                 className={cx("flex min-h-[56px] w-full items-center gap-3 rounded-2xl border-2 px-4 py-3 text-left text-[16.5px] font-medium transition active:scale-[0.99]", right ? "border-ok bg-ok-50 text-ok" : wrong ? "border-danger bg-danger-50 text-danger" : picked !== null ? "border-line text-faint" : "border-line hover:border-brand-300")}>
-                <span className={cx("grid h-7 w-7 shrink-0 place-items-center rounded-full text-[13px] font-bold", right || wrong ? "bg-transparent" : "bg-brand-50 text-brand-700")}>{right ? <CheckCircle size={26} weight="fill" /> : wrong ? <XCircle size={26} weight="fill" /> : "ABCD"[k]}</span>
+                <span className={cx("grid h-7 w-7 shrink-0 place-items-center rounded-full text-[13px] font-bold", right || wrong ? "bg-transparent" : "bg-brand-50 text-brand-700")}>{right ? <CheckCircle size={26} weight="fill" /> : wrong ? <XCircle size={26} weight="fill" /> : "ABCD"[pos]}</span>
                 <span className="flex-1">{o}</span>
               </button>
             );

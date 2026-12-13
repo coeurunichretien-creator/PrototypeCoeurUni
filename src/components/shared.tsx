@@ -252,7 +252,9 @@ export function PostCard({ post, full }: { post: Post; full?: boolean }) {
   const who = useWho(post.authorId);
   const { react, sharePost, deletePost, say } = useStore.getState();
   const blocked = useStore((s) => s.blocked.includes(post.authorId) || s.hidden.includes(post.id));
-  const gone = useStore((s) => [...s.hidden, ...s.blocked]);
+  const hiddenIds = useStore((s) => s.hidden);
+  const blockedIds = useStore((s) => s.blocked);
+  const gone = [...hiddenIds, ...blockedIds];
   const [picker, setPicker] = useState(false);
   const [menu, setMenu] = useState(false);
   const [report, setReport] = useState(false);
