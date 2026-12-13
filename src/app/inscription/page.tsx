@@ -1,0 +1,46 @@
+"use client";
+
+import { Check } from "@phosphor-icons/react";
+import Link from "next/link";
+import { useState } from "react";
+import { Divider, SocialButtons } from "@/components/auth";
+import { Btn, Field, Header } from "@/components/ui";
+import { useStore } from "@/lib/store";
+import { cx } from "@/lib/utils";
+
+export default function Inscription() {
+  const signUp = useStore((s) => s.signUp);
+  const [email, setEmail] = useState("");
+  const [pwd, setPwd] = useState("");
+  const [ok, setOk] = useState(false);
+  const [tried, setTried] = useState(false);
+  const emailErr = !/^\S+@\S+\.\S+$/.test(email) ? "Saisissez une adresse e-mail valide." : "";
+  const pwdErr = pwd.length < 8 ? "8 caractères minimum." : "";
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setTried(true);
+    if (emailErr || pwdErr || !ok) return;
+    signUp(email.trim(), "email");
+  };
+  return (
+    <div className="min-h-full bg-white">
+      <Header flat />
+      <form onSubmit={submit} className="px-6 pb-8">
+        <h1 className="font-display text-[30px] font-semibold leading-tight text-brand-900">Créer votre compte</h1>
+        <p className="mt-2 text-[16px] text-muted">L'inscription est gratuite, et l'offre gratuite permet vraiment de matcher et de discuter.</p>
+        <div className="mt-7 space-y-4">
+          <Field label="Adresse e-mail" type="email" autoComplete="email" placeholder="prenom@exemple.com" value={email} onChange={(e) => setEmail(e.target.value)} error={tried ? emailErr : ""} />
+          <Field label="Mot de passe" type="password" autoComplete="new-password" placeholder="8 caractères minimum" value={pwd} onChange={(e) => setPwd(e.target.value)} error={tried ? pwdErr : ""} />
+        </div>
+        <button type="button" role="checkbox" aria-checked={ok} onClick={() => setOk(!ok)} className="mt-5 flex items-start gap-3 text-left">
+          <span className={cx("mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-lg border-2 transition", ok ? "border-brand-500 bg-brand-500 text-white" : tried ? "border-danger" : "border-line")}>{ok && <Check size={15} weight="bold" />}</span>
+          <span className="text-[14.5px] leading-snug text-muted">J'ai plus de 18 ans et j'accepte les conditions d'utilisation et la charte de la communauté CoeurUni.</span>
+        </button>
+        <Btn full className="mt-6" type="submit">Créer mon compte</Btn>
+        <Divider>ou s'inscrire avec</Divider>
+        <SocialButtons mode="up" />
+        <p className="mt-7 text-center text-[15px] text-muted">Déjà membre ? <Link href="/connexion" className="font-semibold text-brand-600">Se connecter</Link></p>
+      </form>
+    </div>
+  );
+}

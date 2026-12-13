@@ -1,0 +1,357 @@
+"use client";
+
+import { ArrowLeft, CaretRight, Pause, Play, SealCheck, X } from "@phosphor-icons/react";
+import { useRouter } from "next/navigation";
+import { ReactNode, useEffect, useRef, useState } from "react";
+import { Member, byId } from "@/lib/data";
+import { Me, useStore } from "@/lib/store";
+import { cx, mmss } from "@/lib/utils";
+
+/* ---------- Marque : deux anneaux qui s'unissent ---------- */
+
+export function UnionMark({ size = 28, tone = "brand" }: { size?: number; tone?: "brand" | "white" | "gold" }) {
+  const c = tone === "white" ? "#fff" : tone === "gold" ? "#bd9138" : "#8055c7";
+  return (
+    <svg width={size * 1.45} height={size} viewBox="0 0 58 40" fill="none" aria-hidden>
+      <circle cx="20" cy="20" r="16" stroke={c} strokeWidth="5" />
+      <circle cx="38" cy="20" r="16" stroke={c} strokeWidth="5" opacity="0.55" />
+    </svg>
+  );
+}
+
+export function Wordmark({ tone = "brand", className }: { tone?: "brand" | "white"; className?: string }) {
+  return (
+    <span className={cx("inline-flex items-center gap-2", className)}>
+      <UnionMark size={20} tone={tone} />
+      <span className={cx("font-display text-[21px] font-bold", tone === "white" ? "text-white" : "text-brand-800")}>CoeurUni</span>
+    </span>
+  );
+}
+
+/* ---------- Avatars illustrés (alternative à la photo réelle) ---------- */
+
+const AV = [
+  { bg: "#ddcef4", skin: "#8d5524", cloth: "#6a40b0", hair: "afro" },
+  { bg: "#f4e6c0", skin: "#6b3f1d", cloth: "#8055c7", hair: "tresses" },
+  { bg: "#cfe3f5", skin: "#7a4a25", cloth: "#3d2469", hair: "court" },
+  { bg: "#e6dcf7", skin: "#5a3418", cloth: "#bd9138", hair: "barbe" },
+  { bg: "#f6d9dc", skin: "#a66a3c", cloth: "#54318f", hair: "foulard" },
+  { bg: "#dfe8dc", skin: "#6b3f1d", cloth: "#4a4458", hair: "ancien" },
+  { bg: "#fbe9c9", skin: "#8d5524", cloth: "#a17dd9", hair: "coupe" },
+  { bg: "#d6ecea", skin: "#5a3418", cloth: "#6a40b0", hair: "locks" },
+];
+export const AVATAR_COUNT = AV.length;
+
+export function AvatarArt({ n, className }: { n: number; className?: string }) {
+  const a = AV[(n - 1 + AV.length) % AV.length];
+  const hair = "#1c120d";
+  return (
+    <svg viewBox="0 0 100 100" className={className} role="img" aria-label="Avatar illustré">
+      <rect width="100" height="100" fill={a.bg} />
+      {a.hair === "afro" && <circle cx="50" cy="36" r="27" fill={hair} />}
+      {a.hair === "tresses" && <path d="M27 40c0-16 10-25 23-25s23 9 23 25v40h-9V44H36v36h-9z" fill={hair} />}
+      {a.hair === "locks" && <path d="M28 38c0-14 10-23 22-23s22 9 22 23v26h-6V46h-3v20h-5V46H42v20h-5V46h-3v18h-6z" fill={hair} />}
+      <path d="M14 100c2-20 16-27 36-27s34 7 36 27z" fill={a.cloth} />
+      <rect x="43" y="60" width="14" height="16" rx="6" fill={a.skin} />
+      <ellipse cx="50" cy="45" rx="17" ry="20" fill={a.skin} />
+      {a.hair === "court" && <path d="M33 42c0-12 8-19 17-19s17 7 17 19c-4-7-9-9-17-9s-13 2-17 9z" fill={hair} />}
+      {a.hair === "coupe" && <path d="M32 46c-1-15 7-24 18-24s19 9 18 24c-5-9-10-13-18-13s-13 4-18 13z" fill={hair} />}
+      {a.hair === "barbe" && (
+        <>
+          <path d="M33 42c0-12 8-19 17-19s17 7 17 19c-4-7-9-9-17-9s-13 2-17 9z" fill={hair} />
+          <path d="M35 50c2 12 8 16 15 16s13-4 15-16c-3 5-8 7-15 7s-12-2-15-7z" fill={hair} />
+        </>
+      )}
+      {a.hair === "ancien" && <path d="M35 51c2 12 8 16 15 16s13-4 15-16c-3 5-8 7-15 7s-12-2-15-7z" fill="#d9d5de" />}
+      {a.hair === "foulard" && (
+        <>
+          <path d="M31 40c0-15 9-24 19-24s19 9 19 24c-6-6-12-8-19-8s-13 2-19 8z" fill="#8055c7" />
+          <circle cx="66" cy="22" r="8" fill="#6a40b0" />
+        </>
+      )}
+      {a.hair === "afro" && <path d="M33 40c2-9 9-13 17-13s15 4 17 13c-5-4-10-6-17-6s-12 2-17 6z" fill={hair} />}
+      {a.hair === "tresses" && <path d="M33 42c1-10 8-15 17-15s16 5 17 15c-5-5-10-7-17-7s-12 2-17 7z" fill={hair} />}
+      {a.hair === "locks" && <path d="M33 42c1-10 8-15 17-15s16 5 17 15c-5-5-10-7-17-7s-12 2-17 7z" fill={hair} />}
+    </svg>
+  );
+}
+
+type Face = Pick<Member, "photo" | "avatar" | "firstName"> | Pick<Me, "photo" | "avatar" | "firstName">;
+
+export function Portrait({ who, size = 44, className, ring }: { who: Face | null | undefined; size?: number; className?: string; ring?: "story" | "seen" | "gold" | false }) {
+  const inner = !who ? (
+    <div className="h-full w-full bg-brand-100" />
+  ) : who.photo ? (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={who.photo} alt={who.firstName} className="h-full w-full object-cover" draggable={false} />
+  ) : (
+    <AvatarArt n={who.avatar ?? 1} className="h-full w-full" />
+  );
+  const core = <span className="block overflow-hidden rounded-full bg-brand-100" style={{ width: size, height: size }}>{inner}</span>;
+  if (!ring) return <span className={cx("inline-block shrink-0 rounded-full", className)}>{core}</span>;
+  return (
+    <span className={cx("inline-block shrink-0 rounded-full p-[2.5px]", ring === "story" && "bg-brand-500", ring === "seen" && "bg-line", ring === "gold" && "bg-gold-400", className)}>
+      <span className="block rounded-full bg-white p-[2px]">{core}</span>
+    </span>
+  );
+}
+
+export function useWho(id: string): (Face & { name: string; certified: boolean; id: string }) | null {
+  const me = useStore((s) => s.me);
+  const cert = useStore((s) => s.certification);
+  if (id === "me") return me ? { ...me, id: "me", name: "Vous", certified: cert === "certified" } : null;
+  const m = byId(id);
+  return m ? { ...m, name: `${m.firstName} ${m.lastName}`, certified: m.certified } : null;
+}
+
+export const Certified = ({ size = 16, className }: { size?: number; className?: string }) => (
+  <SealCheck size={size} weight="fill" className={cx("inline-block shrink-0 text-brand-500", className)} aria-label="Compte certifié" />
+);
+
+/* ---------- Boutons, champs ---------- */
+
+type BtnProps = React.ButtonHTMLAttributes<HTMLButtonElement> & { tone?: "primary" | "soft" | "ghost" | "gold" | "danger" | "white" | "line"; size?: "lg" | "md" | "sm"; full?: boolean };
+
+export function Btn({ tone = "primary", size = "lg", full, className, children, ...rest }: BtnProps) {
+  return (
+    <button
+      {...rest}
+      className={cx(
+        "inline-flex items-center justify-center gap-2 rounded-full font-semibold transition active:scale-[0.97] disabled:opacity-40 disabled:active:scale-100",
+        size === "lg" && "h-[52px] px-6 text-[16px]",
+        size === "md" && "h-11 px-5 text-[15px]",
+        size === "sm" && "h-9 px-4 text-[14px]",
+        full && "w-full",
+        tone === "primary" && "bg-brand-500 text-white shadow-[0_8px_20px_-8px_rgb(128_85_199/0.7)] hover:bg-brand-600",
+        tone === "soft" && "bg-brand-50 text-brand-700 hover:bg-brand-100",
+        tone === "ghost" && "text-brand-700 hover:bg-brand-50",
+        tone === "line" && "border border-line bg-white text-ink hover:bg-mist",
+        tone === "white" && "bg-white text-brand-700",
+        tone === "gold" && "bg-gold-400 text-brand-900 hover:bg-gold-500",
+        tone === "danger" && "bg-danger-50 text-danger hover:bg-danger/15",
+        className,
+      )}
+    >
+      {children}
+    </button>
+  );
+}
+
+export function IconBtn({ label, className, children, ...rest }: React.ButtonHTMLAttributes<HTMLButtonElement> & { label: string }) {
+  return (
+    <button {...rest} aria-label={label} className={cx("relative grid h-10 w-10 shrink-0 place-items-center rounded-full text-ink transition active:scale-90 hover:bg-brand-50", className)}>
+      {children}
+    </button>
+  );
+}
+
+export function Field({ label, hint, error, className, ...rest }: React.InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: string; error?: string }) {
+  return (
+    <label className={cx("block", className)}>
+      <span className="mb-1.5 block text-[14px] font-medium text-ink">{label}</span>
+      <input
+        {...rest}
+        className={cx("h-[52px] w-full rounded-2xl border bg-white px-4 text-[16px] text-ink outline-none transition placeholder:text-faint focus:border-brand-500 focus:ring-4 focus:ring-brand-100", error ? "border-danger" : "border-line")}
+      />
+      {error ? <span className="mt-1.5 block text-[13px] text-danger">{error}</span> : hint ? <span className="mt-1.5 block text-[13px] text-muted">{hint}</span> : null}
+    </label>
+  );
+}
+
+export function Area({ label, className, ...rest }: React.TextareaHTMLAttributes<HTMLTextAreaElement> & { label?: string }) {
+  return (
+    <label className="block">
+      {label && <span className="mb-1.5 block text-[14px] font-medium text-ink">{label}</span>}
+      <textarea {...rest} className={cx("w-full resize-none rounded-2xl border border-line bg-white p-4 text-[16px] leading-relaxed text-ink outline-none transition placeholder:text-faint focus:border-brand-500 focus:ring-4 focus:ring-brand-100", className)} />
+    </label>
+  );
+}
+
+export function Pick({ label, value, onChange, options, placeholder }: { label: string; value: string; onChange: (v: string) => void; options: string[]; placeholder?: string }) {
+  return (
+    <label className="block">
+      <span className="mb-1.5 block text-[14px] font-medium text-ink">{label}</span>
+      <span className="relative block">
+        <select value={value} onChange={(e) => onChange(e.target.value)} className={cx("h-[52px] w-full appearance-none rounded-2xl border border-line bg-white px-4 pr-10 text-[16px] outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-100", value ? "text-ink" : "text-faint")}>
+          <option value="">{placeholder ?? "Choisir"}</option>
+          {options.map((o) => <option key={o} value={o}>{o}</option>)}
+        </select>
+        <CaretRight size={16} className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 rotate-90 text-muted" />
+      </span>
+    </label>
+  );
+}
+
+export function Chip({ active, onClick, children, className }: { active?: boolean; onClick?: () => void; children: ReactNode; className?: string }) {
+  return (
+    <button type="button" onClick={onClick} aria-pressed={active} className={cx("inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border px-4 text-[14.5px] font-medium transition active:scale-95", active ? "border-brand-500 bg-brand-500 text-white" : "border-line bg-white text-ink hover:border-brand-300", className)}>
+      {children}
+    </button>
+  );
+}
+
+export function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label: string }) {
+  return (
+    <button type="button" role="switch" aria-checked={on} aria-label={label} onClick={() => onChange(!on)} className={cx("relative h-[30px] w-[52px] shrink-0 rounded-full transition-colors", on ? "bg-brand-500" : "bg-line")}>
+      <span className={cx("absolute top-[3px] h-6 w-6 rounded-full bg-white shadow transition-all", on ? "left-[25px]" : "left-[3px]")} />
+    </button>
+  );
+}
+
+export function Segmented<T extends string>({ value, onChange, items }: { value: T; onChange: (v: T) => void; items: { key: T; label: string; badge?: number }[] }) {
+  return (
+    <div role="tablist" className="flex rounded-full bg-brand-50 p-1">
+      {items.map((it) => (
+        <button key={it.key} role="tab" aria-selected={value === it.key} onClick={() => onChange(it.key)} className={cx("relative h-10 flex-1 rounded-full text-[14.5px] font-semibold transition", value === it.key ? "bg-white text-brand-700 shadow-soft" : "text-muted")}>
+          {it.label}
+          {!!it.badge && <span className="ml-1.5 inline-grid h-5 min-w-5 place-items-center rounded-full bg-brand-500 px-1 text-[11px] font-bold text-white">{it.badge}</span>}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/* ---------- Structure d'écran ---------- */
+
+export function Header({ title, back = true, right, sub, onBack, flat }: { title?: ReactNode; back?: boolean; right?: ReactNode; sub?: ReactNode; onBack?: () => void; flat?: boolean }) {
+  const router = useRouter();
+  return (
+    <header className={cx("sticky top-0 z-20 bg-white/92 backdrop-blur-md", !flat && "border-b border-line/70")}>
+      <div className="flex h-14 items-center gap-1 px-2">
+        {back && (
+          <IconBtn label="Retour" onClick={() => (onBack ? onBack() : window.history.length > 1 ? router.back() : router.push("/accueil"))}>
+            <ArrowLeft size={22} />
+          </IconBtn>
+        )}
+        <h1 className={cx("min-w-0 flex-1 truncate font-display text-[19px] font-semibold", !back && "pl-3")}>{title}</h1>
+        {right}
+      </div>
+      {sub}
+    </header>
+  );
+}
+
+export function Sheet({ open, onClose, title, children, tall }: { open: boolean; onClose: () => void; title?: ReactNode; children: ReactNode; tall?: boolean }) {
+  useEffect(() => {
+    if (!open) return;
+    const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [open, onClose]);
+  if (!open) return null;
+  return (
+    <div className="fixed inset-0 z-50 flex flex-col justify-end" role="dialog" aria-modal>
+      <button aria-label="Fermer" onClick={onClose} className="absolute inset-0 animate-fade bg-brand-900/45" />
+      <div className={cx("relative flex animate-rise flex-col rounded-t-[28px] bg-white shadow-float", tall ? "h-[88%]" : "max-h-[88%]")}>
+        <div className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-full bg-line" />
+        <div className="flex shrink-0 items-center gap-2 px-5 pb-2 pt-3">
+          <h2 className="flex-1 font-display text-[20px] font-semibold">{title}</h2>
+          <IconBtn label="Fermer" onClick={onClose} className="-mr-2 bg-mist"><X size={18} /></IconBtn>
+        </div>
+        <div className="app-scroll min-h-0 flex-1 overflow-y-auto px-5 pb-6 safe-b">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+export function Empty({ icon, title, text, action }: { icon: ReactNode; title: string; text: string; action?: ReactNode }) {
+  return (
+    <div className="flex flex-col items-center px-8 py-14 text-center">
+      <div className="mb-4 grid h-16 w-16 place-items-center rounded-full bg-brand-50 text-brand-500">{icon}</div>
+      <h3 className="font-display text-[19px] font-semibold">{title}</h3>
+      <p className="mt-1.5 max-w-[30ch] text-[15px] leading-relaxed text-muted">{text}</p>
+      {action && <div className="mt-5">{action}</div>}
+    </div>
+  );
+}
+
+export function Row({ icon, title, sub, right, onClick, danger }: { icon?: ReactNode; title: ReactNode; sub?: ReactNode; right?: ReactNode; onClick?: () => void; danger?: boolean }) {
+  const C = onClick ? "button" : "div";
+  return (
+    <C onClick={onClick} className={cx("flex w-full items-center gap-3.5 px-4 py-3.5 text-left", onClick && "transition active:bg-brand-50")}>
+      {icon && <span className={cx("grid h-10 w-10 shrink-0 place-items-center rounded-full", danger ? "bg-danger-50 text-danger" : "bg-brand-50 text-brand-600")}>{icon}</span>}
+      <span className="min-w-0 flex-1">
+        <span className={cx("block text-[16px] font-medium", danger && "text-danger")}>{title}</span>
+        {sub && <span className="mt-0.5 block text-[13.5px] leading-snug text-muted">{sub}</span>}
+      </span>
+      {right ?? (onClick && <CaretRight size={18} className="shrink-0 text-faint" />)}
+    </C>
+  );
+}
+
+export const Card = ({ children, className }: { children: ReactNode; className?: string }) => (
+  <div className={cx("overflow-hidden rounded-[22px] bg-white shadow-soft", className)}>{children}</div>
+);
+
+/* ---------- Audio simulé (enregistrement et lecture) ---------- */
+
+const BARS = [0.5, 0.9, 0.6, 1, 0.4, 0.8, 0.55, 0.95, 0.7, 0.45, 0.85, 0.6, 1, 0.5, 0.75, 0.9, 0.4, 0.65, 0.95, 0.55, 0.8, 0.45, 0.7, 0.9, 0.5, 0.6, 0.85, 0.4];
+
+export function AudioPlayer({ sec, tone = "brand" }: { sec: number; tone?: "brand" | "white" }) {
+  const [playing, setPlaying] = useState(false);
+  const [pos, setPos] = useState(0);
+  useEffect(() => {
+    if (!playing) return;
+    const t = setInterval(() => setPos((p) => {
+      if (p + 0.25 >= sec) { setPlaying(false); return 0; }
+      return p + 0.25;
+    }), 250);
+    return () => clearInterval(t);
+  }, [playing, sec]);
+  const done = pos / sec;
+  return (
+    <div className={cx("flex items-center gap-3 rounded-2xl p-3", tone === "brand" ? "bg-brand-50" : "bg-white/15")}>
+      <button onClick={() => setPlaying(!playing)} aria-label={playing ? "Mettre en pause" : "Écouter"} className={cx("grid h-11 w-11 shrink-0 place-items-center rounded-full transition active:scale-90", tone === "brand" ? "bg-brand-500 text-white" : "bg-white text-brand-600")}>
+        {playing ? <Pause size={18} weight="fill" /> : <Play size={18} weight="fill" />}
+      </button>
+      <div className="flex h-8 flex-1 items-center gap-[3px]" aria-hidden>
+        {BARS.map((b, i) => (
+          <span key={i} className={cx("w-[3px] flex-1 rounded-full transition-colors", i / BARS.length < done ? (tone === "brand" ? "bg-brand-500" : "bg-white") : tone === "brand" ? "bg-brand-200" : "bg-white/40")} style={{ height: `${b * 100}%` }} />
+        ))}
+      </div>
+      <span className={cx("w-9 shrink-0 text-right text-[13px] font-medium tabular-nums", tone === "brand" ? "text-brand-700" : "text-white")}>{mmss(playing || pos ? pos : sec)}</span>
+    </div>
+  );
+}
+
+export function Recorder({ onDone, max = 120 }: { onDone: (sec: number) => void; max?: number }) {
+  const [state, setState] = useState<"idle" | "rec" | "done">("idle");
+  const [sec, setSec] = useState(0);
+  const ref = useRef(0);
+  useEffect(() => {
+    if (state !== "rec") return;
+    const t = setInterval(() => {
+      ref.current += 1;
+      setSec(ref.current);
+      if (ref.current >= max) { setState("done"); onDone(ref.current); }
+    }, 1000);
+    return () => clearInterval(t);
+  }, [state, max, onDone]);
+  if (state === "done") {
+    return (
+      <div>
+        <AudioPlayer sec={Math.max(sec, 1)} />
+        <button onClick={() => { ref.current = 0; setSec(0); setState("idle"); onDone(0); }} className="mt-2 text-[14px] font-medium text-brand-600">Recommencer l'enregistrement</button>
+      </div>
+    );
+  }
+  return (
+    <div className="flex flex-col items-center rounded-2xl bg-brand-50 px-4 py-6">
+      <div className="flex h-10 items-center gap-[3px]" aria-hidden>
+        {BARS.slice(0, 22).map((b, i) => (
+          <span key={i} className="w-[3px] origin-center rounded-full bg-brand-400" style={{ height: `${b * 100}%`, animation: state === "rec" ? `wave ${0.5 + (i % 5) * 0.12}s ease-in-out ${i * 0.04}s infinite` : "none", transform: state === "rec" ? undefined : "scaleY(0.25)" }} />
+        ))}
+      </div>
+      <div className="mt-2 font-display text-[26px] font-semibold tabular-nums text-brand-800">{mmss(sec)}</div>
+      <button
+        onClick={() => { if (state === "idle") setState("rec"); else { setState("done"); onDone(Math.max(ref.current, 1)); } }}
+        className="relative mt-3 grid h-16 w-16 place-items-center rounded-full bg-brand-500 text-white transition active:scale-90"
+        aria-label={state === "idle" ? "Commencer l'enregistrement" : "Arrêter l'enregistrement"}
+      >
+        {state === "rec" && <span className="absolute inset-0 animate-pulse-ring rounded-full bg-brand-400" />}
+        <span className={cx("relative bg-white transition-all", state === "rec" ? "h-5 w-5 rounded-[5px]" : "h-6 w-6 rounded-full")} />
+      </button>
+      <p className="mt-3 text-[13.5px] text-muted">{state === "idle" ? `Touchez pour enregistrer, ${Math.floor(max / 60)} min maximum` : "Enregistrement en cours. Touchez pour arrêter."}</p>
+    </div>
+  );
+}

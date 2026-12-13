@@ -1,0 +1,98 @@
+"use client";
+
+import { MapPin, VideoCamera } from "@phosphor-icons/react";
+import Link from "next/link";
+import { CEvent, byId } from "@/lib/data";
+import { useStore } from "@/lib/store";
+import { cx, eventDate, fcfa } from "@/lib/utils";
+import { Portrait } from "./ui";
+
+export function DateBlock({ at, tone = "white" }: { at: number; tone?: "white" | "brand" }) {
+  const d = eventDate(at);
+  return (
+    <span className={cx("grid h-[58px] w-[52px] shrink-0 place-items-center rounded-2xl text-center", tone === "white" ? "bg-white text-brand-800 shadow-soft" : "bg-brand-50 text-brand-800")}>
+      <span><span className="block font-display text-[22px] font-bold leading-none">{d.day}</span><span className="mt-0.5 block text-[12px] font-semibold lowercase text-brand-500">{d.month}</span></span>
+    </span>
+  );
+}
+
+export function seatsLabel(e: CEvent): { text: string; warn: boolean; full: boolean } {
+  const left = e.seats - e.taken;
+  if (left <= 0) return { text: "Complet", warn: true, full: true };
+  if (left <= 25) return { text: `Plus que ${left} places`, warn: true, full: false };
+  return { text: `${left} places disponibles`, warn: false, full: false };
+}
+
+export function FriendsGoing({ e, light }: { e: CEvent; light?: boolean }) {
+  const friends = useStore((s) => s.friends);
+  const matches = useStore((s) => s.matches);
+  const known = e.goingIds.filter((id) => friends[id] === "friend" || matches.some((m) => m.memberId === id)).map((id) => byId(id)!);
+  const others = e.goingIds.filter((id) => !known.some((k) => k.id === id)).map((id) => byId(id)!);
+  const faces = [...known, ...others].slice(0, 3);
+  if (!faces.length) return null;
+  return (
+    <span className="flex items-center gap-2">
+      <span className="flex -space-x-2">{faces.map((m) => <Portrait key={m.id} who={m} size={26} className={cx("ring-2", light ? "ring-brand-900" : "ring-white")} />)}</span>
+      <span className={cx("text-[13.5px]", light ? "text-white/85" : "text-muted")}>{known.length ? `${known[0].firstName}${e.taken > 1 ? ` et ${e.taken - 1} autres` : ""} y vont` : `${e.taken} participants`}</span>
+    </span>
+  );
+}
+
+export function EventCard({ e, big }: { e: CEvent; big?: boolean }) {
+  const going = useStore((s) => s.tickets.some((t) => t.eventId === e.id));
+  const seats = seatsLabel(e);
+  const d = eventDate(e.at);
+  if (big) {
+    return (
+      <Link href={`/evenements/${e.id}`} className="relative block h-[300px] overflow-hidden rounded-[26px] bg-brand-900 shadow-soft transition active:scale-[0.99]">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={e.image} alt="" className="h-full w-full object-cover" />
+        <span className="absolute inset-0 bg-gradient-to-t from-brand-900 via-brand-900/30 to-transparent" />
+        <span className="absolute left-4 top-4"><DateBlock at={e.at} /></span>
+        <span className="absolute right-4 top-4 rounded-full bg-white/90 px-3 py-1.5 text-[13px] font-semibold text-brand-800">{going ? "Vous participez" : e.category}</span>
+        <span className="absolute inset-x-4 bottom-4 text-white">
+          <span className="block font-display text-[23px] font-semibold leading-[1.12]">{e.title}</span>
+          <span className="mt-1.5 flex items-center gap-1.5 text-[14px] text-white/85">{e.online ? <VideoCamera size={16} weight="fill" /> : <MapPin size={16} weight="fill" />}{e.online ? "En ligne" : `${e.place}, ${e.city}`}</span>
+          <span className="mt-3 flex items-center justify-between"><FriendsGoing e={e} light /><span className="rounded-full bg-white px-3 py-1.5 text-[13.5px] font-bold text-brand-800">{fcfa(e.price)}</span></span>
+        </span>
+      </Link>
+    );
+  }
+  return (
+    <Link href={`/evenements/${e.id}`} className="flex gap-3.5 rounded-[22px] bg-white p-3 shadow-soft transition active:scale-[0.99]">
+      <span className="relative h-[104px] w-[96px] shrink-0 overflow-hidden rounded-[18px] bg-brand-100">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={e.image} alt="" className="h-full w-full object-cover" />
+        {e.pending && <span className="absolute inset-0 grid place-items-center bg-brand-900/55 px-1 text-center text-[11.5px] font-semibold leading-tight text-white">En attente de validation</span>}
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col py-0.5">
+        <span className="text-[13px] font-semibold capitalize text-brand-600">{d.weekday} {d.day} {d.month}, {d.time}</span>
+        <span className="mt-0.5 line-clamp-2 font-display text-[16.5px] font-semibold leading-tight">{e.title}</span>
+        <span className="mt-1 flex items-center gap-1 truncate text-[13.5px] text-muted">{e.online ? <VideoCamera size={14} /> : <MapPin size={14} />}{e.online ? "En ligne" : e.city}</span>
+        <span className="mt-auto flex items-center gap-2 pt-1.5 text-[13px]">
+          <span className="font-bold text-ink">{fcfa(e.price)}</span>
+          {going ? <span className="rounded-full bg-ok-50 px-2 py-0.5 font-semibold text-ok">Vous participez</span> : <span className={cx(seats.warn ? "font-semibold text-danger" : "text-muted")}>{seats.text}</span>}
+        </span>
+      </span>
+    </Link>
+  );
+}
+
+/** Motif décoratif de billet, dérivé du code (ce n'est pas un vrai QR code). */
+export function TicketCode({ code }: { code: string }) {
+  let h = 0;
+  for (const c of code) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  const cells = Array.from({ length: 121 }, (_, i) => {
+    const x = i % 11, y = Math.floor(i / 11);
+    const corner = (x < 3 && y < 3) || (x > 7 && y < 3) || (x < 3 && y > 7);
+    if (corner) return !(x % 8 === 1 && y % 8 === 1) || true;
+    h = (h * 1103515245 + 12345) >>> 0;
+    return (h >> 16) % 5 < 2;
+  });
+  return (
+    <svg viewBox="0 0 11 11" className="h-28 w-28" aria-label={`Billet ${code}`} shapeRendering="crispEdges">
+      {cells.map((on, i) => on && <rect key={i} x={i % 11} y={Math.floor(i / 11)} width="1" height="1" fill="#281746" />)}
+      {[[0, 0], [8, 0], [0, 8]].map(([x, y]) => <rect key={`${x}${y}`} x={x + 1} y={y + 1} width="1" height="1" fill="#fff" />)}
+    </svg>
+  );
+}
