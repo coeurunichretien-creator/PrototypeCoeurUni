@@ -192,15 +192,24 @@ export function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boo
   );
 }
 
-export function Segmented<T extends string>({ value, onChange, items }: { value: T; onChange: (v: T) => void; items: { key: T; label: string; badge?: number }[] }) {
+type SegIcon = (p: { size?: number; weight?: "regular" | "fill" }) => ReactNode;
+
+export function Segmented<T extends string>({ value, onChange, items }: { value: T; onChange: (v: T) => void; items: { key: T; label: string; badge?: number; Icon?: SegIcon }[] }) {
+  const at = Math.max(0, items.findIndex((it) => it.key === value));
   return (
-    <div role="tablist" className="flex rounded-full bg-brand-50 p-1">
-      {items.map((it) => (
-        <button key={it.key} role="tab" aria-selected={value === it.key} onClick={() => onChange(it.key)} className={cx("relative h-10 flex-1 rounded-full text-[14.5px] font-semibold transition", value === it.key ? "bg-white text-brand-700 shadow-soft" : "text-muted")}>
-          {it.label}
-          {!!it.badge && <span className="ml-1.5 inline-grid h-5 min-w-5 place-items-center rounded-full bg-brand-500 px-1 text-[11px] font-bold text-white">{it.badge}</span>}
-        </button>
-      ))}
+    <div role="tablist" className="relative flex rounded-full bg-brand-50 p-1 ring-1 ring-inset ring-brand-100">
+      {/* La pastille glisse sous l'onglet choisi. */}
+      <span aria-hidden className="pointer-events-none absolute inset-y-1 left-1 rounded-full bg-brand-500 shadow-[0_6px_14px_-6px_rgba(128,85,199,0.9)] transition-transform duration-300 ease-[cubic-bezier(0.2,0.8,0.2,1)] motion-reduce:transition-none" style={{ width: `calc((100% - 8px) / ${items.length})`, transform: `translateX(${at * 100}%)` }} />
+      {items.map((it) => {
+        const on = value === it.key;
+        return (
+          <button key={it.key} role="tab" aria-selected={on} onClick={() => onChange(it.key)} className={cx("relative flex h-11 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full text-[14.5px] font-semibold transition-colors duration-200 active:scale-[0.97]", on ? "text-white" : "text-brand-800/65")}>
+            {it.Icon && <it.Icon size={18} weight={on ? "fill" : "regular"} />}
+            <span className="truncate">{it.label}</span>
+            {!!it.badge && <span className={cx("inline-grid h-5 min-w-5 shrink-0 place-items-center rounded-full px-1 text-[11px] font-bold transition-colors", on ? "bg-white text-brand-700" : "bg-brand-500 text-white")}>{it.badge}</span>}
+          </button>
+        );
+      })}
     </div>
   );
 }

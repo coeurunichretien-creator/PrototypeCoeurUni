@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, BookOpenText, CaretRight, HandsPraying, ImageSquare, Microphone, Plus, Trophy, UsersThree, YoutubeLogo } from "@phosphor-icons/react";
+import { Bell, BookOpenText, CaretRight, Cross, HandsPraying, Newspaper, ImageSquare, Microphone, Plus, Trophy, UsersThree, YoutubeLogo } from "@phosphor-icons/react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
@@ -201,7 +201,7 @@ function AccueilVues() {
           <IconBtn href="/notifications" label={`Notifications, ${unread} non lues`}><Bell size={24} />{unread > 0 && <span className="absolute right-0.5 top-0.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-brand-500 px-1 text-[11px] font-bold text-white ring-2 ring-white">{unread}</span>}</IconBtn>
         </div>
         <div className="px-3 pb-2.5">
-          <Segmented value={vue} onChange={setVue} items={[{ key: "fil", label: "Fil" }, { key: "foi", label: "Foi" }, { key: "prieres", label: "Prières" }]} />
+          <Segmented value={vue} onChange={setVue} items={[{ key: "fil", label: "Fil", Icon: Newspaper }, { key: "foi", label: "Foi", Icon: Cross }, { key: "prieres", label: "Prières", Icon: HandsPraying }]} />
         </div>
       </header>
       {vue === "fil" && <Fil />}

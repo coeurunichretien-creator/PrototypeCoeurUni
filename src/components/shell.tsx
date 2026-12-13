@@ -37,6 +37,7 @@ function Splash() {
 
 function TabBar() {
   const path = usePathname();
+  const me = useStore((s) => s.me);
   const unread = useStore((s) => Object.values(s.unread).reduce((a, b) => a + b, 0));
   const newLikes = useStore((s) => s.likedMe.filter((id) => !s.seenLikes.includes(id)).length);
   return (
@@ -48,8 +49,10 @@ function TabBar() {
           return (
             <li key={href} className="flex-1">
               <Link href={href} aria-current={active ? "page" : undefined} className="flex flex-col items-center gap-0.5 py-1 transition active:scale-95">
-                <span className={cx("relative grid h-8 w-14 place-items-center rounded-full transition-colors", active && "bg-brand-100")}>
-                  <Icon size={24} weight={active ? "fill" : "regular"} className={active ? "text-brand-600" : "text-muted"} />
+                <span className={cx("relative grid h-8 w-14 place-items-center rounded-full transition-colors", active && !(href === "/moi" && me) && "bg-brand-100")}>
+                  {href === "/moi" && me
+                    ? <Portrait who={me} size={30} className={cx("transition-shadow", active && "ring-2 ring-brand-500")} />
+                    : <Icon size={24} weight={active ? "fill" : "regular"} className={active ? "text-brand-600" : "text-muted"} />}
                   {badge > 0 && <span aria-label={href === "/messages" ? `${badge} messages non lus` : `${badge} nouveaux likes`} className="absolute right-1.5 top-0 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-brand-500 px-1 text-[11px] font-bold text-white ring-2 ring-white">{badge}</span>}
                 </span>
                 <span className={cx("text-[11.5px]", active ? "font-semibold text-brand-700" : "font-medium text-muted")}>{label}</span>

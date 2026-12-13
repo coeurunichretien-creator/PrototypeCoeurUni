@@ -31,7 +31,7 @@ export default function Evenements() {
           <h1 className="flex-1 font-display text-[24px] font-semibold">Événements</h1>
           <IconBtn href="/evenements/proposer" label="Proposer un événement" className="bg-brand-500 text-white hover:bg-brand-600"><Plus size={20} weight="bold" /></IconBtn>
         </div>
-        <div className="px-3 pb-2.5"><Segmented value={tab} onChange={setTab} items={[{ key: "tous", label: "À venir" }, { key: "miens", label: "Mes événements", badge: mine.length }]} /></div>
+        <div className="px-3 pb-2.5"><Segmented value={tab} onChange={setTab} items={[{ key: "tous", label: "À venir", Icon: CalendarBlank }, { key: "miens", label: "Mes événements", Icon: Ticket, badge: mine.length }]} /></div>
         {tab === "tous" && (
           <div className="no-scrollbar flex gap-2 overflow-x-auto px-3 pb-3">
             <Chip active={near} onClick={() => setNear(!near)}><MapPin size={16} weight={near ? "fill" : "regular"} />{me.country}</Chip>
