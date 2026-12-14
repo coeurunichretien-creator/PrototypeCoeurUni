@@ -9,23 +9,24 @@ import { Me, useStore } from "@/lib/store";
 import { cx, mmss } from "@/lib/utils";
 import { AUDIO, duration } from "@/lib/limits";
 
-/* ---------- Marque : deux anneaux qui s'unissent ---------- */
+/* ---------- Marque : l'emblème (cœur et croix) et le logo complet ---------- */
 
+/** Emblème seul. "brand" : disque violet ; "white" et "gold" : cœur et croix seuls, pour un fond coloré. */
 export function UnionMark({ size = 28, tone = "brand" }: { size?: number; tone?: "brand" | "white" | "gold" }) {
-  const c = tone === "white" ? "#fff" : tone === "gold" ? "#bd9138" : "#8055c7";
-  return (
-    <svg width={size * 1.45} height={size} viewBox="0 0 58 40" fill="none" aria-hidden>
-      <circle cx="20" cy="20" r="16" stroke={c} strokeWidth="5" />
-      <circle cx="38" cy="20" r="16" stroke={c} strokeWidth="5" opacity="0.55" />
-    </svg>
-  );
+  // eslint-disable-next-line @next/next/no-img-element
+  if (tone === "brand") return <img src="/brand/mark.webp" alt="" width={size} height={size} className="shrink-0" />;
+  // eslint-disable-next-line @next/next/no-img-element
+  if (tone === "white") return <img src="/brand/glyph-white.webp" alt="" width={size} height={size} className="shrink-0" />;
+  const mask = "url(/brand/glyph-white.webp) center / contain no-repeat";
+  return <span aria-hidden className="inline-block shrink-0" style={{ width: size, height: size, background: "#bd9138", mask, WebkitMask: mask }} />;
 }
 
-export function Wordmark({ tone = "brand", className }: { tone?: "brand" | "white"; className?: string }) {
+/** Logo complet. tone="white" sur fond sombre (« Cœur » en blanc), sinon « Cœur » en encre. */
+export function Wordmark({ tone = "brand", className, height = 34 }: { tone?: "brand" | "white"; className?: string; height?: number }) {
   return (
-    <span className={cx("inline-flex items-center gap-2", className)}>
-      <UnionMark size={20} tone={tone} />
-      <span className={cx("font-display text-[21px] font-bold", tone === "white" ? "text-white" : "text-brand-800")}>CoeurUni</span>
+    <span className={cx("inline-flex items-center", className)}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={`/brand/logo-${tone === "white" ? "dark" : "light"}.webp`} alt="CoeurUni" height={height} width={Math.round(height * 4.5)} className="block w-auto shrink-0" style={{ height }} />
     </span>
   );
 }

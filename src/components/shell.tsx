@@ -28,7 +28,7 @@ function Splash() {
   return (
     <div className="grid h-full place-items-center bg-brand-500">
       <div className="flex flex-col items-center gap-4">
-        <UnionMark size={44} tone="white" />
+        <UnionMark size={92} tone="white" />
         <span className="font-display text-[30px] font-bold text-white">CoeurUni</span>
       </div>
     </div>
@@ -78,7 +78,7 @@ function Banner() {
   const actor = banner.actorId ? byId(banner.actorId) : null;
   return (
     <button key={banner.id} onClick={() => { clear(); router.push(banner.href); }} className="fixed inset-x-3 top-3 z-[70] flex animate-drop items-center gap-3 rounded-[20px] bg-white p-3 text-left shadow-float ring-1 ring-line">
-      {actor ? <Portrait who={actor} size={42} /> : <span className="grid h-[42px] w-[42px] shrink-0 place-items-center rounded-full bg-brand-500"><UnionMark size={15} tone="white" /></span>}
+      {actor ? <Portrait who={actor} size={42} /> : <UnionMark size={42} />}
       <span className="min-w-0 flex-1">
         <span className="block text-[14.5px] font-semibold">{banner.title}</span>
         <span className="block truncate text-[14px] text-muted">{banner.text}</span>
