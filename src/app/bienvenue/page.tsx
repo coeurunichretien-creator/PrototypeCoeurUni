@@ -57,10 +57,11 @@ export default function Bienvenue() {
         <div className="flex min-h-0 flex-1 flex-col bg-white">
           <div className="relative min-h-0 flex-1 overflow-hidden bg-brand-50">
             <div className="absolute left-5 top-5 z-10"><Wordmark /></div>
+            <button onClick={() => { setI(0); setIntro(true); }} className="absolute right-2 top-4 z-10 px-3 py-2.5 text-[15px] font-medium text-brand-700">Présentation</button>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/img/intro/rencontre.jpg" alt="" className="absolute bottom-[-6%] left-[8%] h-[74%] w-[52%] -rotate-[5deg] rounded-[26px] object-cover object-[50%_28%] shadow-float ring-4 ring-white" />
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/img/intro/communaute.jpg" alt="" className="absolute right-[5%] top-[19%] h-[34%] w-[40%] rotate-[6deg] rounded-[22px] object-cover shadow-float ring-4 ring-white" />
+            <img src="/img/intro/communaute.jpg" alt="" className="absolute right-[5%] top-[23%] h-[34%] w-[40%] rotate-[6deg] rounded-[22px] object-cover shadow-float ring-4 ring-white" />
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/img/intro/foi.jpg" alt="" className="absolute bottom-[4%] right-[9%] h-[36%] w-[34%] rotate-[3deg] rounded-[22px] object-cover object-[58%_40%] shadow-float ring-4 ring-white" />
           </div>
@@ -71,9 +72,8 @@ export default function Bienvenue() {
               <Btn href="/inscription" full>Créer mon compte</Btn>
               <Btn href="/connexion" full tone="soft">J'ai déjà un compte</Btn>
             </div>
-            <div className="mt-3 flex items-center justify-between text-[14.5px] font-medium text-brand-600">
-              <button onClick={() => setDemo(true)} className="py-2 underline decoration-brand-200 underline-offset-4">Compte de démonstration</button>
-              <button onClick={() => { setI(0); setIntro(true); }} className="py-2 text-muted">Revoir la présentation</button>
+            <div className="mt-1 flex justify-center text-[14.5px] font-medium text-brand-600">
+              <button onClick={() => setDemo(true)} className="px-3 py-2.5 underline decoration-brand-200 underline-offset-4">Compte de démonstration</button>
             </div>
           </div>
         </div>
