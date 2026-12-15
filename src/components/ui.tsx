@@ -343,8 +343,9 @@ export function AudioPlayer({ sec, src, tone = "brand" }: { sec: number; src?: s
     a.preload = "metadata";
     a.src = src;
     el.current = a;
-    const meta = () => { if (Number.isFinite(a.duration) && a.duration > 0) setLength(a.duration); };
-    const time = () => setPos(a.currentTime);
+    // Un enregistrement fait dans le navigateur n'annonce pas toujours sa durée : celle mesurée à l'enregistrement fait foi.
+    const meta = () => { if (!(sec > 0) && Number.isFinite(a.duration) && a.duration > 0) setLength(a.duration); };
+    const time = () => { if (a.currentTime > 0) setPos(a.currentTime); };
     const stop = () => setPlaying(false);
     const end = () => { setPlaying(false); setPos(0); a.currentTime = 0; };
     a.addEventListener("loadedmetadata", meta);
@@ -352,12 +353,17 @@ export function AudioPlayer({ sec, src, tone = "brand" }: { sec: number; src?: s
     a.addEventListener("pause", stop);
     a.addEventListener("ended", end);
     return () => { a.pause(); if (current === a) current = null; a.removeEventListener("loadedmetadata", meta); a.removeEventListener("timeupdate", time); a.removeEventListener("pause", stop); a.removeEventListener("ended", end); el.current = null; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [src]);
+  // Pendant l'écoute, le compteur avance tous les dixièmes de seconde, même si le lecteur tarde à donner sa position.
   useEffect(() => {
-    if (src || !playing) return;
-    const t = setInterval(() => setPos((p) => p + 0.25), 250);
+    if (!playing) return;
+    const a = el.current;
+    const from = Date.now() - pos * 1000;
+    const t = setInterval(() => setPos(a && a.currentTime > 0 ? a.currentTime : Math.min(length, (Date.now() - from) / 1000)), a ? 100 : 250);
     return () => clearInterval(t);
-  }, [playing, src]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [playing, src, length]);
   useEffect(() => {
     if (!src && pos >= length) { setPlaying(false); setPos(0); }
   }, [pos, length, src]);

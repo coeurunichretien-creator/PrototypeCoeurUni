@@ -18,6 +18,7 @@ export default function Membre() {
   const m = byId(id);
   const [menu, setMenu] = useState(false);
   const [quota, setQuota] = useState(false);
+  const [unfriend, setUnfriend] = useState(false);
   if (!s.me) return null;
   if (!m) return <Missing title="Profil introuvable" text="Ce membre n'existe pas ou a supprimé son compte." />;
   if (s.blocked.includes(m.id)) {
@@ -96,7 +97,10 @@ export default function Membre() {
           <h2 className="text-[16px] font-semibold">Amitié</h2>
           <p className="mt-1 text-[14px] leading-relaxed text-muted">Ajouter {m.firstName} à vos amis ne crée ni like ni Match : l'amitié et les rencontres sont séparées.</p>
           {friend === "friend" ? (
-            <div className="mt-3 flex items-center gap-2"><span className="flex h-11 flex-1 items-center justify-center gap-2 rounded-full bg-ok-50 text-[15px] font-semibold text-ok"><Check size={18} weight="bold" />Vous êtes amis</span><Btn tone="line" size="md" aria-label={`Retirer ${m.firstName} de mes amis`} onClick={() => { s.removeFriend(m.id); s.say(`${m.firstName} retiré${fem(m)} de vos amis`); }}><UserMinus size={18} /></Btn></div>
+            <>
+              <div className="mt-3 flex items-center gap-2"><span className="flex h-11 flex-1 items-center justify-center gap-2 rounded-full bg-ok-50 text-[15px] font-semibold text-ok"><Check size={18} weight="bold" />Vous êtes amis</span><Btn tone="line" size="md" aria-label={`Retirer ${m.firstName} de mes amis`} onClick={() => setUnfriend(true)}><UserMinus size={18} /></Btn></div>
+              {!(dating && matched) && <Btn full size="md" className="mt-2" href={`/messages/${m.id}`}><ChatCircleDots size={19} weight="fill" />Écrire à {m.firstName}</Btn>}
+            </>
           ) : friend === "sent" ? (
             <Btn full tone="soft" size="md" className="mt-3" onClick={() => { s.removeFriend(m.id); s.say("Demande annulée"); }}>Annuler la demande</Btn>
           ) : friend === "received" ? (
@@ -124,6 +128,10 @@ export default function Membre() {
         </div>
       )}
       <MemberMenu open={menu} onClose={() => setMenu(false)} memberId={m.id} onBlocked={() => router.back()} />
+      <Sheet open={unfriend} onClose={() => setUnfriend(false)} title={`Retirer ${m.firstName} de vos amis ?`}>
+        <p className="text-[15px] leading-relaxed text-muted">{matched ? `${m.firstName} ne recevra aucune notification. Votre Match reste actif et la conversation est conservée.` : `${m.firstName} ne recevra aucune notification, mais vous ne pourrez plus vous écrire et la conversation sera effacée.`}</p>
+        <div className="mt-5 flex gap-2.5"><Btn tone="line" className="flex-1" onClick={() => setUnfriend(false)}>Annuler</Btn><Btn tone="danger" className="flex-1" onClick={() => { setUnfriend(false); s.removeFriend(m.id); s.say(`${m.firstName} retiré${fem(m)} de vos amis`); }}><UserMinus size={18} />Retirer</Btn></div>
+      </Sheet>
       <Sheet open={quota} onClose={() => setQuota(false)} title="Vos likes du jour sont utilisés">
         <p className="text-[15.5px] leading-relaxed text-muted">L'offre gratuite comprend {FREE_LIKES_PER_DAY} likes par jour. Ils reviennent demain matin.</p>
         <Btn href="/premium" full tone="gold" className="mt-5">Likes illimités avec Premium</Btn>

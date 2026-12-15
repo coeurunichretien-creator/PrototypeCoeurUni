@@ -1,10 +1,10 @@
 "use client";
 
-import { MagnifyingGlass, UserPlus, UsersThree } from "@phosphor-icons/react";
+import { ChatCircleDots, MagnifyingGlass, UserPlus, UsersThree } from "@phosphor-icons/react";
 import Link from "next/link";
 import { useState } from "react";
 import { Btn, Certified, Empty, Header, Portrait, Segmented } from "@/components/ui";
-import { MEMBERS, Member, confessionOf, fem } from "@/lib/data";
+import { MEMBERS, Member, confessionOf } from "@/lib/data";
 import { useStore } from "@/lib/store";
 
 function Line({ m, children }: { m: Member; children: React.ReactNode }) {
@@ -47,7 +47,7 @@ export default function Communaute() {
 
       {tab === "amis" && (mine.length === 0
         ? <Empty icon={<UsersThree size={30} weight="duotone" />} title={q ? "Aucun ami trouvé" : "Pas encore d'amis"} text="Retrouvez des membres de votre église ou de votre ville dans les suggestions." action={<Btn size="md" onClick={() => setTab("suggestions")}>Voir les suggestions</Btn>} />
-        : <div className="divide-y divide-line/70 pt-1">{mine.map((m) => <Line key={m.id} m={m}><Btn size="sm" tone="line" onClick={() => { removeFriend(m.id); say(`${m.firstName} retiré${fem(m)} de vos amis`); }}>Retirer</Btn></Line>)}</div>)}
+        : <div className="divide-y divide-line/70 pt-1">{mine.map((m) => <Line key={m.id} m={m}><Btn size="sm" tone="soft" href={`/messages/${m.id}`} aria-label={`Écrire à ${m.firstName}`}><ChatCircleDots size={17} weight="fill" />Écrire</Btn></Line>)}</div>)}
 
       {tab === "demandes" && (
         <div className="pt-1">

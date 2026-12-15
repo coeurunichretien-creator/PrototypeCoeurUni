@@ -3,8 +3,8 @@
 import { ChatCircleDots } from "@phosphor-icons/react";
 import Link from "next/link";
 import { Btn, Certified, Empty, Portrait } from "@/components/ui";
-import { byId } from "@/lib/data";
-import { useStore } from "@/lib/store";
+import { MEMBERS, byId } from "@/lib/data";
+import { useStore, wantsDating } from "@/lib/store";
 import { chatDay, cx } from "@/lib/utils";
 
 export default function Messages() {
@@ -13,34 +13,44 @@ export default function Messages() {
   const seeOnline = useStore((s) => s.privacy.showOnline);
   const unread = useStore((s) => s.unread);
   const typing = useStore((s) => s.typing);
-  const fresh = matches.filter((m) => !(chats[m.memberId]?.length));
-  const convos = matches.filter((m) => chats[m.memberId]?.length).sort((a, b) => chats[b.memberId].at(-1)!.at - chats[a.memberId].at(-1)!.at);
+  const friends = useStore((s) => s.friends);
+  const blocked = useStore((s) => s.blocked);
+  const dating = useStore((s) => wantsDating(s.me));
+  // On peut écrire à ses Matchs comme à ses amis : un membre qui est les deux n'apparaît qu'une fois.
+  const matchIds = matches.map((m) => m.memberId).filter((id) => !blocked.includes(id));
+  const friendIds = MEMBERS.filter((m) => friends[m.id] === "friend" && !blocked.includes(m.id) && !matchIds.includes(m.id)).map((m) => m.id);
+  const all = [...matchIds, ...friendIds].map((memberId) => ({ memberId }));
+  const fresh = matchIds.filter((id) => !(chats[id]?.length)).map((memberId) => ({ memberId }));
+  const freshFriends = friendIds.filter((id) => !(chats[id]?.length)).map((memberId) => ({ memberId }));
+  const convos = all.filter((m) => chats[m.memberId]?.length).sort((a, b) => chats[b.memberId].at(-1)!.at - chats[a.memberId].at(-1)!.at);
+  const row = (title: string, list: { memberId: string }[], ring: boolean) => list.length > 0 && (
+    <section className="pb-2">
+      <h2 className="px-4 pt-1 text-[14px] font-semibold text-muted">{title}</h2>
+      <div className="no-scrollbar mt-2.5 flex gap-3 overflow-x-auto px-4">
+        {list.map(({ memberId }) => {
+          const m = byId(memberId)!;
+          return (
+            <Link key={memberId} href={`/messages/${memberId}`} className="flex w-[72px] shrink-0 flex-col items-center gap-1.5 transition active:scale-95">
+              <Portrait who={m} size={62} ring={ring ? "story" : undefined} />
+              <span className="w-full truncate text-center text-[13px] font-medium">{m.firstName}</span>
+            </Link>
+          );
+        })}
+      </div>
+    </section>
+  );
 
   return (
     <div className="min-h-full bg-white">
       <header className="sticky top-0 z-20 flex h-14 items-center bg-white/92 px-4 backdrop-blur-md">
         <h1 className="font-display text-[24px] font-semibold">Messages</h1>
       </header>
-      {matches.length === 0 ? (
-        <Empty icon={<ChatCircleDots size={30} weight="duotone" />} title="Pas encore de conversation" text="Les discussions s'ouvrent quand l'intérêt est réciproque. Likez des profils pour créer vos premiers Matchs." action={<Btn href="/rencontres" size="md">Découvrir des profils</Btn>} />
+      {all.length === 0 ? (
+        <Empty icon={<ChatCircleDots size={30} weight="duotone" />} title="Pas encore de conversation" text={dating ? "Vous pouvez écrire à vos amis et à vos Matchs. Ajoutez des amis dans la communauté, ou likez des profils pour créer vos premiers Matchs." : "Vous pouvez écrire à vos amis. Ajoutez des membres de la communauté pour commencer à échanger."} action={<Btn href="/communaute" size="md">Trouver des amis</Btn>} />
       ) : (
         <>
-          {fresh.length > 0 && (
-            <section className="pb-2">
-              <h2 className="px-4 pt-1 text-[14px] font-semibold text-muted">Nouveaux Matchs</h2>
-              <div className="no-scrollbar mt-2.5 flex gap-3 overflow-x-auto px-4">
-                {fresh.map(({ memberId }) => {
-                  const m = byId(memberId)!;
-                  return (
-                    <Link key={memberId} href={`/messages/${memberId}`} className="flex w-[72px] shrink-0 flex-col items-center gap-1.5 transition active:scale-95">
-                      <Portrait who={m} size={62} ring="story" />
-                      <span className="w-full truncate text-center text-[13px] font-medium">{m.firstName}</span>
-                    </Link>
-                  );
-                })}
-              </div>
-            </section>
-          )}
+          {row("Nouveaux Matchs", fresh, true)}
+          {row("Écrire à un ami", freshFriends, false)}
           <ul className="pb-6 pt-1">
             {convos.map(({ memberId }) => {
               const m = byId(memberId)!;
@@ -62,7 +72,7 @@ export default function Messages() {
               );
             })}
           </ul>
-          {convos.length === 0 && <p className="px-8 pt-10 text-center text-[15px] leading-relaxed text-muted">Touchez un nouveau Match pour lui écrire. Le premier message compte moins que le fait de l'envoyer.</p>}
+          {convos.length === 0 && <p className="px-8 pt-10 text-center text-[15px] leading-relaxed text-muted">Touchez un ami ou un Match pour lui écrire. Le premier message compte moins que le fait de l'envoyer.</p>}
         </>
       )}
     </div>

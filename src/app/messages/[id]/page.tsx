@@ -1,13 +1,13 @@
 "use client";
 
-import { ArrowLeft, Crown, DotsThreeVertical, Flag, HeartBreak, Keyboard, Microphone, PaperPlaneRight, Pause, Play, ImageSquare, Smiley, Trash, UserCircle, X } from "@phosphor-icons/react";
+import { ArrowLeft, Crown, DotsThreeVertical, Flag, HeartBreak, Keyboard, UserMinus, Microphone, PaperPlaneRight, Pause, Play, ImageSquare, Smiley, Trash, UserCircle, X } from "@phosphor-icons/react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { MemberMenu } from "@/components/shared";
 import { AudioPlayer, Btn, Certified, IconBtn, Portrait, Row, Sheet } from "@/components/ui";
 import { VOICE_LIMITS, byId } from "@/lib/data";
-import { isPremium, useStore, type Message } from "@/lib/store";
+import { canChat, isPremium, useStore, type Message } from "@/lib/store";
 import { clock, cx, emojiOnly, mmss } from "@/lib/utils";
 import { AUDIO, loadImage, TEXT } from "@/lib/limits";
 
@@ -22,6 +22,7 @@ function VoiceBar({ max, onSend, onCancel, onError }: { max: number; onSend: (se
   const [ms, setMs] = useState(0);
   const [preview, setPreview] = useState("");
   const [playing, setPlaying] = useState(false);
+  const [heard, setHeard] = useState(0);
   const rec = useRef<MediaRecorder | null>(null);
   const chunks = useRef<Blob[]>([]);
   const acc = useRef(0);
@@ -101,8 +102,16 @@ function VoiceBar({ max, onSend, onCancel, onError }: { max: number; onSend: (se
     const a = new Audio(preview);
     player.current = a;
     a.onended = () => setPlaying(false);
+    setHeard(0);
     a.play().then(() => setPlaying(true)).catch(() => setPlaying(false));
   };
+  // Pendant la réécoute, le compteur repart de zéro et suit la lecture.
+  useEffect(() => {
+    if (!playing) return;
+    const from = Date.now();
+    const t = setInterval(() => { const a = player.current; setHeard(a && a.currentTime > 0 ? a.currentTime * 1000 : Date.now() - from); }, 100);
+    return () => clearInterval(t);
+  }, [playing]);
   const send = () => {
     const r = rec.current;
     if (!r || r.state === "inactive") return;
@@ -111,9 +120,11 @@ function VoiceBar({ max, onSend, onCancel, onError }: { max: number; onSend: (se
     out.current.send = true;
     r.stop();
   };
-  const sec = Math.min(max, Math.floor(ms / 1000));
-  const full = sec >= max;
-  const last = max - sec <= 10;
+  const total = Math.min(max, Math.floor(ms / 1000));
+  const sec = playing ? Math.min(total, Math.floor(heard / 1000)) : total;
+  const done = playing ? Math.min(1, heard / Math.max(ms, 1)) : 0;
+  const full = total >= max;
+  const last = max - total <= 10;
 
   return (
     <div className="px-2 pb-3 pt-2.5 safe-b">
@@ -124,14 +135,14 @@ function VoiceBar({ max, onSend, onCancel, onError }: { max: number; onSend: (se
           : <span className={cx("mx-2.5 h-3 w-3 shrink-0 rounded-full bg-danger", state === "rec" && "animate-pulse")} aria-hidden />}
         <span role="timer" aria-live="off" className={cx("w-[46px] shrink-0 text-center font-display text-[18px] font-semibold tabular-nums", last ? "text-danger" : "text-ink")}>{mmss(sec)}</span>
         <div className="flex h-7 min-w-0 flex-1 items-center gap-[3px] overflow-hidden" aria-hidden>
-          {WAVE.map((b, i) => <span key={i} className={cx("w-[3px] shrink-0 origin-center rounded-full", state === "rec" ? "bg-brand-500" : "bg-brand-300")} style={{ height: `${b * 100}%`, animation: state === "rec" ? `wave ${0.5 + (i % 5) * 0.12}s ease-in-out ${i * 0.04}s infinite` : "none", transform: state === "rec" ? undefined : "scaleY(0.45)" }} />)}
+          {WAVE.map((b, i) => <span key={i} className={cx("w-[3px] shrink-0 origin-center rounded-full", state === "rec" || (playing && i / WAVE.length < done) ? "bg-brand-500" : "bg-brand-300")} style={{ height: `${b * 100}%`, animation: state === "rec" ? `wave ${0.5 + (i % 5) * 0.12}s ease-in-out ${i * 0.04}s infinite` : "none", transform: state === "rec" ? undefined : "scaleY(0.45)" }} />)}
         </div>
         {state === "rec"
           ? <button aria-label="Mettre en pause" onClick={pause} className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-danger transition active:scale-90"><Pause size={24} weight="fill" /></button>
           : <button aria-label="Reprendre l'enregistrement" disabled={state === "asking" || full} onClick={resume} className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-danger transition active:scale-90 disabled:opacity-35"><Microphone size={24} weight="fill" /></button>}
         <button aria-label="Envoyer le message vocal" disabled={state === "asking" || ms < 600} onClick={send} className="grid h-[44px] w-[44px] shrink-0 place-items-center rounded-full bg-brand-500 text-white transition active:scale-90 disabled:bg-brand-200"><PaperPlaneRight size={20} weight="fill" /></button>
       </div>
-      <p aria-live="polite" className="mt-1.5 px-3 text-center text-[12.5px] text-muted">{state === "asking" ? "Autorisez le micro pour commencer." : full ? `Durée maximale atteinte (${mmss(max)}). Réécoutez, puis envoyez ou supprimez.` : state === "paused" ? "En pause. Réécoutez, reprenez, ou envoyez." : last ? `Encore ${max - sec} s` : `${mmss(max)} maximum`}</p>
+      <p aria-live="polite" className="mt-1.5 px-3 text-center text-[12.5px] text-muted">{state === "asking" ? "Autorisez le micro pour commencer." : full ? `Durée maximale atteinte (${mmss(max)}). Réécoutez, puis envoyez ou supprimez.` : state === "paused" ? "En pause. Réécoutez, reprenez, ou envoyez." : last ? `Encore ${max - total} s` : `${mmss(max)} maximum`}</p>
     </div>
   );
 }
@@ -148,8 +159,10 @@ export default function Chat() {
   const typing = useStore((s) => !!s.typing[id]);
   const seeOnline = useStore((s) => s.privacy.showOnline);
   const matched = useStore((s) => s.matches.some((x) => x.memberId === id));
+  const friend = useStore((s) => s.friends[id] === "friend");
+  const allowed = useStore((s) => canChat(s, id));
   const premium = useStore(isPremium);
-  const { sendMessage, openChat, unmatch, say, voiceLeft } = useStore.getState();
+  const { sendMessage, openChat, unmatch, removeFriend, say, voiceLeft } = useStore.getState();
   const [voice, setVoice] = useState(false);
   const [recording, setRecording] = useState(false);
   const [text, setText] = useState("");
@@ -162,12 +175,13 @@ export default function Chat() {
   const [menu, setMenu] = useState(false);
   const [safety, setSafety] = useState(false);
   const [confirm, setConfirm] = useState(false);
+  const [unfriend, setUnfriend] = useState(false);
   const end = useRef<HTMLDivElement>(null);
 
   useEffect(() => { openChat(id); }, [id, messages.length, openChat]);
   useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [messages.length, typing, emojis, draft]);
-  useEffect(() => { if (!matched) router.replace("/messages"); }, [matched, router]);
-  if (!m || !matched) return null;
+  useEffect(() => { if (!allowed) router.replace("/messages"); }, [allowed, router]);
+  if (!m || !allowed) return null;
 
   const send = (t = text) => {
     if (!t.trim() && !draft) return;
@@ -214,7 +228,7 @@ export default function Chat() {
       <div className="app-scroll min-h-0 flex-1 overflow-y-auto px-3 py-4">
         <div className="mx-auto mb-5 max-w-[280px] text-center">
           <div className="flex justify-center"><Portrait who={m} size={76} ring="story" /></div>
-          <p className="mt-2.5 text-[14.5px] leading-snug text-muted">Vous avez matché avec <span className="font-semibold text-ink">{m.firstName}</span>. Restez vous-même, et ne partagez jamais d'argent ni de coordonnées bancaires.</p>
+          <p className="mt-2.5 text-[14.5px] leading-snug text-muted">{matched ? "Vous avez matché avec " : "Vous êtes amis avec "}<span className="font-semibold text-ink">{m.firstName}</span>. Restez vous-même, et ne partagez jamais d'argent ni de coordonnées bancaires.</p>
         </div>
         {messages.filter((x) => x.text || x.image || x.audio).map((msg, i, messages) => {
           const day = new Date(msg.at).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
@@ -328,13 +342,18 @@ export default function Chat() {
         <div className="-mx-4 divide-y divide-line">
           <Row icon={<UserCircle size={20} />} title="Voir le profil" onClick={() => router.push(`/membre/${id}`)} />
           <Row icon={<Flag size={19} />} title="Signaler ou bloquer" sub="La conversation sera examinée par la modération" onClick={() => { setMenu(false); setSafety(true); }} />
-          <Row danger icon={<HeartBreak size={20} />} title="Retirer ce Match" sub="La conversation sera fermée pour vous deux" onClick={() => { setMenu(false); setConfirm(true); }} />
+          {matched && <Row danger icon={<HeartBreak size={20} />} title="Retirer ce Match" sub={friend ? "Vous restez amis et la conversation continue" : "La conversation sera fermée pour vous deux"} onClick={() => { setMenu(false); setConfirm(true); }} />}
+          {friend && <Row danger icon={<UserMinus size={20} />} title="Retirer de mes amis" sub={matched ? "Votre Match et la conversation sont conservés" : "La conversation sera fermée pour vous deux"} onClick={() => { setMenu(false); setUnfriend(true); }} />}
         </div>
       </Sheet>
       <MemberMenu open={safety} onClose={() => setSafety(false)} memberId={id} onBlocked={() => router.replace("/messages")} />
       <Sheet open={confirm} onClose={() => setConfirm(false)} title="Retirer ce Match ?">
-        <p className="text-[15px] leading-relaxed text-muted">{m.firstName} ne recevra aucune notification, mais vous ne pourrez plus vous écrire et la conversation sera effacée. Cette action est définitive.</p>
-        <div className="mt-5 flex gap-2.5"><Btn tone="line" className="flex-1" onClick={() => setConfirm(false)}>Annuler</Btn><Btn tone="danger" className="flex-1" onClick={() => { unmatch(id); say("Match retiré"); }}><HeartBreak size={18} />Retirer</Btn></div>
+        <p className="text-[15px] leading-relaxed text-muted">{friend ? `${m.firstName} ne recevra aucune notification. Vous restez amis : la conversation est conservée et vous pouvez continuer à vous écrire.` : `${m.firstName} ne recevra aucune notification, mais vous ne pourrez plus vous écrire et la conversation sera effacée. Cette action est définitive.`}</p>
+        <div className="mt-5 flex gap-2.5"><Btn tone="line" className="flex-1" onClick={() => setConfirm(false)}>Annuler</Btn><Btn tone="danger" className="flex-1" onClick={() => { setConfirm(false); unmatch(id); say("Match retiré"); }}><HeartBreak size={18} />Retirer</Btn></div>
+      </Sheet>
+      <Sheet open={unfriend} onClose={() => setUnfriend(false)} title={`Retirer ${m.firstName} de vos amis ?`}>
+        <p className="text-[15px] leading-relaxed text-muted">{matched ? `${m.firstName} ne recevra aucune notification. Votre Match reste actif et la conversation est conservée.` : `${m.firstName} ne recevra aucune notification, mais vous ne pourrez plus vous écrire et la conversation sera effacée.`}</p>
+        <div className="mt-5 flex gap-2.5"><Btn tone="line" className="flex-1" onClick={() => setUnfriend(false)}>Annuler</Btn><Btn tone="danger" className="flex-1" onClick={() => { setUnfriend(false); removeFriend(id); say("Ami retiré"); }}><UserMinus size={18} />Retirer</Btn></div>
       </Sheet>
     </div>
   );

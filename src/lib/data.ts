@@ -443,4 +443,14 @@ export const AUTO_REPLIES = [
   "Oui, avec plaisir. On pourrait s'appeler ce week-end si tu veux.",
 ];
 
+/** Réponses simulées entre amis : le ton reste celui de l'amitié, pas de la rencontre. */
+export const FRIEND_REPLIES = [
+  "Merci pour ton message, ça fait plaisir 😊 Comment va la famille ?",
+  "Amen ! Tu viens au culte dimanche ?",
+  "Je prie pour toi cette semaine. Dis-moi s'il y a une intention précise 🙏",
+  "Haha, bien vu. On se retrouve après la répétition de la chorale ?",
+  "Bonne idée. J'en parle au groupe de prière et je te redis.",
+  "Je dois filer, on s'appelle ce soir ? Que Dieu te garde.",
+];
+
 export const SAMPLE_PHOTOS = ["/img/e/e21.jpg", "/img/e/e9.jpg", "/img/e/e1.jpg", "/img/e/e18.jpg", "/img/e/e20.jpg", "/img/s/bible_ouverte.jpg", "/img/e/e22.jpg", "/img/e/e15.jpg"];

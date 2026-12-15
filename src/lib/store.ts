@@ -3,7 +3,7 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import {
-  AUTO_REPLIES, CEvent, COMMUNITY_ONLY, Comment, FREE_EVENTS_PER_MONTH, FREE_LIKES_PER_DAY, Gender, MEMBERS, MotivationId, PRAYER_QUOTA, PRAYER_QUOTA_PREMIUM, PREMIUM_PLANS, PRO_PLANS, Post, PostKind, Prayer,
+  AUTO_REPLIES, FRIEND_REPLIES, CEvent, COMMUNITY_ONLY, Comment, FREE_EVENTS_PER_MONTH, FREE_LIKES_PER_DAY, Gender, MEMBERS, MotivationId, PRAYER_QUOTA, PRAYER_QUOTA_PREMIUM, PREMIUM_PLANS, PRO_PLANS, Post, PostKind, Prayer,
   PROMOTIONS, REFERRAL_GOAL, Story, VOICE_LIMITS, byId, seedEvents, seedPosts, seedPrayers, seedStories,
 } from "./data";
 import { hasEnded, serviceFee, tierPrice } from "./events";
@@ -331,7 +331,7 @@ export const useStore = create<Store>()(
       };
       const receive = (memberId: string, text: string, activeChat: string | null) => {
         const s = get();
-        if (s.blocked.includes(memberId) || !s.matches.some((m) => m.memberId === memberId)) return;
+        if (!canChat(s, memberId)) return;
         const msg: Message = { id: uid(), from: "them", text, at: Date.now() };
         const open = activeChat === memberId;
         set({
@@ -425,6 +425,7 @@ export const useStore = create<Store>()(
 
         sendMessage: (memberId, text, media) => {
           const s = get();
+          if (!canChat(s, memberId)) return "";
           const msg: Message = { id: uid(), from: "me", text, at: Date.now(), ...media };
           const n = (s.chats[memberId] ?? []).filter((m) => m.from === "me").length;
           set({
@@ -442,7 +443,11 @@ export const useStore = create<Store>()(
           if (!s.unread[memberId] && !stale) return {};
           return { unread: { ...s.unread, [memberId]: 0 }, notifs: s.notifs.map((n) => (n.type === "message" && n.actorId === memberId ? { ...n, read: true } : n)) };
         }),
-        unmatch: (memberId) => set((s) => ({ ...forget(s, memberId), unmatched: [...new Set([...s.unmatched, memberId])] })),
+        // Entre amis, la conversation survit au retrait du Match : elle ne se ferme que si plus aucun lien ne reste.
+        unmatch: (memberId) => set((s) => ({
+          ...(s.friends[memberId] === "friend" ? { matches: s.matches.filter((m) => m.memberId !== memberId) } : forget(s, memberId)),
+          unmatched: [...new Set([...s.unmatched, memberId])],
+        })),
 
         sendFriend: (id) => set((s) => ({ friends: { ...s.friends, [id]: "sent" }, queue: [...s.queue, { id: uid(), kind: "friendAccept", at: Date.now() + 12_000, memberId: id }] })),
         answerFriend: (id, accept) => set((s) => {
@@ -452,8 +457,10 @@ export const useStore = create<Store>()(
         }),
         removeFriend: (id) => set((s) => {
           const friends = { ...s.friends };
+          const wasFriend = friends[id] === "friend";
           delete friends[id];
-          return { friends };
+          // Retirer un ami ferme la conversation, sauf si un Match relie encore les deux membres.
+          return wasFriend && !s.matches.some((m) => m.memberId === id) ? { ...forget(s, id), friends } : { friends };
         }),
 
         block: (id) => set((s) => {
@@ -646,7 +653,8 @@ export const useStore = create<Store>()(
                 const n = thread.filter((m) => m.from === "them").length;
                 const last = thread.at(-1);
                 const media = last?.from !== "me" || last.text ? null : last.audio ? "Merci pour ton message vocal, ça fait plaisir d'entendre ta voix 😊" : last.image ? "Merci pour la photo, elle me fait sourire 😊 Elle a été prise où ?" : null;
-                receive(id, media ?? AUTO_REPLIES[n % AUTO_REPLIES.length], activeChat);
+                const pool = get().matches.some((m) => m.memberId === id) ? AUTO_REPLIES : FRIEND_REPLIES;
+                receive(id, media ?? pool[n % pool.length], activeChat);
               }
               if (q.kind === "firstMessage" && get().matches.some((m) => m.memberId === id) && !(get().chats[id]?.length)) {
                 receive(id, `Bonjour ${get().me!.firstName} ! Quelle joie ce Match 🙏 Comment se passe ta semaine ?`, activeChat);
@@ -742,6 +750,9 @@ export const useStore = create<Store>()(
   ),
 );
 
+/** On peut s'écrire dès qu'un lien existe : un Match, ou une amitié acceptée. */
+export const canChat = (s: Pick<Data, "matches" | "friends" | "blocked">, id: string) =>
+  !s.blocked.includes(id) && (s.friends[id] === "friend" || s.matches.some((m) => m.memberId === id));
 export const isPremium = (s: { premiumUntil: number }) => s.premiumUntil > Date.now();
 export const isPro = (s: { proUntil: number }) => s.proUntil > Date.now();
 export const isBoosted = (s: { boostUntil: number }) => s.boostUntil > Date.now();
