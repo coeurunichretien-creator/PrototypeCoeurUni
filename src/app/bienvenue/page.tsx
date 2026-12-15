@@ -8,7 +8,7 @@ import { ageFrom, cx } from "@/lib/utils";
 
 // Images et ordre des écrans repris de la maquette FlutterFlow du client : rencontre, communauté, foi.
 const SLIDES = [
-  { img: "/img/intro/rencontre.jpg", pos: "object-[50%_30%]", title: "Rencontrer quelqu'un qui partage votre foi", text: "Des membres sérieux, de toutes confessions chrétiennes, en Afrique et dans la diaspora. Ici, on vient pour se marier." },
+  { img: "/img/intro/rencontre.jpg", pos: "object-[50%_30%]", title: "Rencontrer des chrétiens qui partagent votre foi", text: "Des membres sérieux, de toutes confessions chrétiennes, en Afrique et dans la diaspora. Pour se faire des amis, prier ensemble et, si vous le souhaitez, rencontrer l'âme sœur." },
   { img: "/img/intro/communaute.jpg", pos: "object-center", title: "Bien plus qu'une app, une famille", text: "Témoignages, intentions de prière, amitiés : on avance ensemble, que l'on soit célibataire ou marié." },
   { img: "/img/intro/foi.jpg", pos: "object-[58%_50%]", title: "Nourrir sa foi chaque jour", text: "Pensée du jour, quiz bibliques, enseignements et événements chrétiens près de chez vous." },
 ];
@@ -66,7 +66,7 @@ export default function Bienvenue() {
           </div>
           <div className="shrink-0 px-6 pb-6 pt-6 safe-b">
             <h1 className="font-display text-[28px] font-semibold leading-[1.1] text-brand-900">Bienvenue sur CoeurUni</h1>
-            <p className="mt-2 text-[16px] leading-relaxed text-muted">La rencontre chrétienne sérieuse, portée par une communauté qui prie.</p>
+            <p className="mt-2 text-[16px] leading-relaxed text-muted">La communauté chrétienne pour prier, se faire des amis et, si vous le souhaitez, rencontrer l&apos;âme sœur.</p>
             <div className="mt-5 flex flex-col gap-2.5">
               <Btn href="/inscription" full>Créer mon compte</Btn>
               <Btn href="/connexion" full tone="soft">J'ai déjà un compte</Btn>
