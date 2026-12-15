@@ -1,10 +1,10 @@
 "use client";
 
-import { ChatCircleDots } from "@phosphor-icons/react";
+import { ChatCircleDots, Check, Checks } from "@phosphor-icons/react";
 import Link from "next/link";
 import { Btn, Certified, Empty, Portrait } from "@/components/ui";
 import { MEMBERS, byId } from "@/lib/data";
-import { useStore, wantsDating } from "@/lib/store";
+import { statusOf, useStore, wantsDating } from "@/lib/store";
 import { chatDay, cx } from "@/lib/utils";
 
 export default function Messages() {
@@ -63,7 +63,7 @@ export default function Messages() {
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center gap-1"><span className="truncate text-[16.5px] font-semibold">{m.firstName}</span>{m.certified && <Certified size={15} />}<span className={cx("ml-auto shrink-0 text-[12.5px]", n ? "font-semibold text-brand-600" : "text-faint")}>{chatDay(last.at)}</span></span>
                       <span className="mt-0.5 flex items-center gap-2">
-                        <span className={cx("min-w-0 flex-1 truncate text-[14.5px]", typing[memberId] ? "font-medium text-brand-600" : n ? "font-semibold text-ink" : "text-muted")}>{typing[memberId] ? "écrit…" : `${last.from === "me" ? "Vous : " : ""}${last.text || (last.audio ? "Message vocal" : last.image ? "Photo" : "")}`}</span>
+                        <span className={cx("min-w-0 flex-1 truncate text-[14.5px]", typing[memberId] ? "font-medium text-brand-600" : n ? "font-semibold text-ink" : "text-muted")}>{!typing[memberId] && last.from === "me" && (statusOf(last) === "sent" ? <Check size={15} weight="bold" aria-label="Envoyé" className="mr-1 inline-block -translate-y-px align-middle text-faint" /> : <Checks size={15} weight="bold" aria-label={statusOf(last) === "read" ? "Lu" : "Remis"} className={cx("mr-1 inline-block -translate-y-px align-middle", statusOf(last) === "read" ? "text-brand-500" : "text-faint")} />)}{typing[memberId] ? "écrit…" : `${last.from === "me" ? "Vous : " : ""}${last.text || (last.audio ? "Message vocal" : last.image ? "Photo" : "")}`}</span>
                         {n > 0 && <span className="grid h-[22px] min-w-[22px] shrink-0 place-items-center rounded-full bg-brand-500 px-1.5 text-[12px] font-bold text-white">{n}</span>}
                       </span>
                     </span>

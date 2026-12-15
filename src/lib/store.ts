@@ -25,10 +25,14 @@ export const wantsDating = (me: Pick<Me, "motivations"> | null | undefined) => !
 export type NotifType = "like" | "match" | "message" | "comment" | "ami" | "recompense" | "priere" | "evenement" | "compte";
 export type Notif = { id: string; type: NotifType; title: string; text: string; at: number; read: boolean; href: string; actorId?: string };
 export type MessageMedia = { image?: string; audio?: string; audioSec?: number };
-export type Message = { id: string; from: "me" | "them"; text: string; at: number } & MessageMedia;
+/** Accusé de lecture de mes messages : envoyé, remis à l'appareil du destinataire, puis lu. */
+export type MessageStatus = "sent" | "delivered" | "read";
+export type Message = { id: string; from: "me" | "them"; text: string; at: number; status?: MessageStatus } & MessageMedia;
+/** Un ancien message sans statut est considéré comme lu. */
+export const statusOf = (m: Message): MessageStatus => m.status ?? "read";
 export type Match = { memberId: string; at: number };
 export type Filters = { country: string; city: string; ageMin: number; ageMax: number; confession: string; intent: string; certifiedOnly: boolean; onlineOnly: boolean; practice: string };
-type QueueItem = { id: string; kind: "likeback" | "typing" | "reply" | "friendAccept" | "certified" | "firstMessage" | "eventOk" | "sale"; at: number; memberId?: string };
+type QueueItem = { id: string; kind: "likeback" | "delivered" | "typing" | "reply" | "friendAccept" | "certified" | "firstMessage" | "eventOk" | "sale"; at: number; memberId?: string };
 export type Ticket = { eventId: string; code: string; at: number; tierId?: string; tierName?: string; qty: number; paid: number; fee?: number };
 /** Un billet vendu sur un événement de l'utilisateur. `entered` liste les places déjà validées à l'entrée. */
 export type Sale = { id: string; memberId: string; tierId?: string; tierName?: string; qty: number; price: number; at: number; code: string; entered: string[] };
@@ -335,12 +339,16 @@ export const useStore = create<Store>()(
         const msg: Message = { id: uid(), from: "them", text, at: Date.now() };
         const open = activeChat === memberId;
         set({
-          chats: { ...s.chats, [memberId]: [...(s.chats[memberId] ?? []), msg] },
+          chats: { ...s.chats, [memberId]: [...mark(s.chats[memberId] ?? [], "read"), msg] },
           unread: { ...s.unread, [memberId]: open ? 0 : (s.unread[memberId] ?? 0) + 1 },
           typing: { ...s.typing, [memberId]: false },
         });
         if (!open) notify({ type: "message", title: byId(memberId)!.firstName, text, href: `/messages/${memberId}`, actorId: memberId });
       };
+
+      /** Fait avancer l'accusé de lecture de mes messages (jamais en arrière). */
+      const mark = (thread: Message[], status: MessageStatus) => thread.map((m) => (m.from !== "me" || m.status === "read" || m.status === status || !m.status ? m : { ...m, status }));
+      const markChat = (id: string, status: MessageStatus) => set((s) => (s.chats[id] ? { chats: { ...s.chats, [id]: mark(s.chats[id], status) } } : {}));
 
       /** Efface toute trace de conversation avec un membre (Match retiré ou blocage). */
       const forget = (s: Store, id: string) => {
@@ -426,12 +434,13 @@ export const useStore = create<Store>()(
         sendMessage: (memberId, text, media) => {
           const s = get();
           if (!canChat(s, memberId)) return "";
-          const msg: Message = { id: uid(), from: "me", text, at: Date.now(), ...media };
+          const msg: Message = { id: uid(), from: "me", text, at: Date.now(), status: "sent", ...media };
           const n = (s.chats[memberId] ?? []).filter((m) => m.from === "me").length;
           set({
             chats: { ...s.chats, [memberId]: [...(s.chats[memberId] ?? []), msg] },
             queue: [
-              ...s.queue.filter((q) => !(q.memberId === memberId && (q.kind === "typing" || q.kind === "reply" || q.kind === "firstMessage"))),
+              ...s.queue.filter((q) => !(q.memberId === memberId && (q.kind === "delivered" || q.kind === "typing" || q.kind === "reply" || q.kind === "firstMessage"))),
+              { id: uid(), kind: "delivered", at: Date.now() + 600, memberId },
               { id: uid(), kind: "typing", at: Date.now() + 1300, memberId },
               { id: uid(), kind: "reply", at: Date.now() + 3600 + (n % 3) * 900, memberId },
             ],
@@ -647,7 +656,9 @@ export const useStore = create<Store>()(
             for (const q of due) {
               const id = q.memberId!;
               if (q.kind === "likeback" && !get().blocked.includes(id)) makeMatch(id, false);
-              if (q.kind === "typing") set((st) => ({ typing: { ...st.typing, [id]: true } }));
+              if (q.kind === "delivered") markChat(id, "delivered");
+              // Le destinataire ouvre la conversation avant de répondre : mes messages passent à « lu ».
+              if (q.kind === "typing") { markChat(id, "read"); set((st) => ({ typing: { ...st.typing, [id]: true } })); }
               if (q.kind === "reply") {
                 const thread = get().chats[id] ?? [];
                 const n = thread.filter((m) => m.from === "them").length;

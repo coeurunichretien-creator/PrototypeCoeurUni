@@ -1,13 +1,13 @@
 "use client";
 
-import { ArrowLeft, Crown, DotsThreeVertical, Flag, HeartBreak, Keyboard, UserMinus, Microphone, PaperPlaneRight, Pause, Play, ImageSquare, Smiley, Trash, UserCircle, X } from "@phosphor-icons/react";
+import { ArrowLeft, Check, Checks, Crown, DotsThreeVertical, Flag, HeartBreak, Keyboard, UserMinus, Microphone, PaperPlaneRight, Pause, Play, ImageSquare, Smiley, Trash, UserCircle, X } from "@phosphor-icons/react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { MemberMenu } from "@/components/shared";
 import { AudioPlayer, Btn, Certified, IconBtn, Portrait, Row, Sheet } from "@/components/ui";
 import { VOICE_LIMITS, byId } from "@/lib/data";
-import { canChat, isPremium, useStore, type Message } from "@/lib/store";
+import { canChat, isPremium, statusOf, useStore, type Message } from "@/lib/store";
 import { clock, cx, emojiOnly, mmss } from "@/lib/utils";
 import { AUDIO, loadImage, TEXT } from "@/lib/limits";
 
@@ -147,6 +147,14 @@ function VoiceBar({ max, onSend, onCancel, onError }: { max: number; onSend: (se
   );
 }
 
+/** Coches d'accusé de lecture, à côté de l'heure de mes messages : une coche, deux coches, deux coches colorées. */
+function Ticks({ msg, light }: { msg: Message; light?: boolean }) {
+  if (msg.from !== "me") return null;
+  const st = statusOf(msg);
+  const Icon = st === "sent" ? Check : Checks;
+  return <Icon size={15} weight="bold" role="img" aria-label={st === "read" ? "Lu" : st === "delivered" ? "Remis" : "Envoyé"} className={cx("ml-1 inline-block -translate-y-px align-middle", st === "read" ? (light ? "text-seen" : "text-brand-500") : "")} />;
+}
+
 const STARTERS = ["Quel verset t'accompagne en ce moment ?", "Comment as-tu rencontré la foi ?", "À quoi ressemble ton dimanche idéal ?"];
 
 const EMOJIS = "😊 😄 😂 🥰 😍 😘 😇 🤗 😉 😅 🙂 🤔 😌 😢 😭 😮 🙏 🙌 👏 👍 🤝 💪 ✨ 🔥 🎉 🌹 💐 ☀️ 🌙 ⭐ ❤️ 💜 💛 🤍 💕 💖 ✝️ ⛪ 📖 🕊️ 🎶 🎁 ☕ 🍽️ ✈️ 🏠 📷 👋".split(" ");
@@ -243,26 +251,26 @@ export default function Chat() {
                 {msg.audio ? (
                   <div className={cx("w-[88%] max-w-[330px] rounded-[22px] p-1.5", mine ? "bg-brand-500" : "bg-white shadow-soft", tail && (mine ? "rounded-br-md" : "rounded-bl-md"))}>
                     <AudioPlayer sec={msg.audioSec ?? 1} src={msg.audio} tone={mine ? "white" : "brand"} />
-                    {tail && <span className={cx("block px-2 pb-0.5 pt-1 text-right text-[11px]", mine ? "text-white/70" : "text-faint")}>Message vocal, {clock(msg.at)}</span>}
+                    {tail && <span className={cx("block px-2 pb-0.5 pt-1 text-right text-[11px]", mine ? "text-white/70" : "text-faint")}>Message vocal, {clock(msg.at)}<Ticks msg={msg} light /></span>}
                   </div>
                 ) : msg.image ? (
                   <div className={cx("max-w-[72%] overflow-hidden rounded-[22px]", mine ? "bg-brand-500 text-white" : "bg-white text-ink shadow-soft", tail && (mine ? "rounded-br-md" : "rounded-bl-md"))}>
                     <button onClick={() => setView(msg)} aria-label="Agrandir la photo" className="relative block w-full">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src={msg.image} alt="" className="max-h-[300px] min-h-[120px] w-full min-w-[160px] object-cover" />
-                      {!msg.text && tail && <span className="absolute bottom-2 right-2 rounded-full bg-black/55 px-2 py-0.5 text-[11px] text-white">{clock(msg.at)}</span>}
+                      {!msg.text && tail && <span className="absolute bottom-2 right-2 rounded-full bg-black/55 px-2 py-0.5 text-[11px] text-white">{clock(msg.at)}<Ticks msg={msg} light /></span>}
                     </button>
-                    {msg.text && <div className="px-4 py-2.5 text-[16px] leading-snug">{msg.text}{tail && <span className={cx("ml-2 inline-block translate-y-0.5 text-[11px]", mine ? "text-white/70" : "text-faint")}>{clock(msg.at)}</span>}</div>}
+                    {msg.text && <div className="px-4 py-2.5 text-[16px] leading-snug">{msg.text}{tail && <span className={cx("ml-2 inline-block translate-y-0.5 text-[11px]", mine ? "text-white/70" : "text-faint")}>{clock(msg.at)}<Ticks msg={msg} light /></span>}</div>}
                   </div>
                 ) : emojiOnly(msg.text) ? (
                   <div className={cx("flex flex-col", mine ? "items-end" : "items-start")}>
                     <span className="text-[46px] leading-[1.15]">{msg.text}</span>
-                    {tail && <span className="text-[11px] text-faint">{clock(msg.at)}</span>}
+                    {tail && <span className="text-[11px] text-faint">{clock(msg.at)}<Ticks msg={msg} /></span>}
                   </div>
                 ) : (
                   <div className={cx("max-w-[80%] whitespace-pre-wrap break-words px-4 py-2.5 text-[16px] leading-snug", mine ? "rounded-[22px] bg-brand-500 text-white" : "rounded-[22px] bg-white text-ink shadow-soft", tail && (mine ? "rounded-br-md" : "rounded-bl-md"))}>
                     {msg.text}
-                    {tail && <span className={cx("ml-2 inline-block translate-y-0.5 text-[11px]", mine ? "text-white/70" : "text-faint")}>{clock(msg.at)}</span>}
+                    {tail && <span className={cx("ml-2 inline-block translate-y-0.5 text-[11px]", mine ? "text-white/70" : "text-faint")}>{clock(msg.at)}<Ticks msg={msg} light /></span>}
                   </div>
                 )}
               </div>
