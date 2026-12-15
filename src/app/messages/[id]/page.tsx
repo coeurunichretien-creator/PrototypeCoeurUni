@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { MemberMenu } from "@/components/shared";
-import { AudioPlayer, Btn, Certified, IconBtn, Portrait, Row, Sheet } from "@/components/ui";
+import { AudioPlayer, Btn, Certified, IconBtn, LinkTags, Portrait, Row, Sheet } from "@/components/ui";
 import { VOICE_LIMITS, byId } from "@/lib/data";
 import { canChat, isPremium, statusOf, useStore, type Message } from "@/lib/store";
 import { clock, cx, emojiOnly, mmss } from "@/lib/utils";
@@ -226,7 +226,7 @@ export default function Chat() {
         <Link href={`/membre/${id}`} className="flex min-w-0 flex-1 items-center gap-2.5">
           <Portrait who={m} size={40} />
           <span className="min-w-0">
-            <span className="flex items-center gap-1 text-[16.5px] font-semibold"><span className="truncate">{m.firstName}</span>{m.certified && <Certified size={15} />}</span>
+            <span className="flex items-center gap-1 text-[16.5px] font-semibold"><span className="truncate">{m.firstName}</span>{m.certified && <Certified size={15} />}<LinkTags match={matched} friend={friend} className="ml-0.5" /></span>
             <span className={cx("block text-[12.5px]", typing ? "font-medium text-brand-600" : "text-muted")}>{typing ? "écrit…" : m.online && seeOnline ? "En ligne" : `${m.city}, ${m.country}`}</span>
           </span>
         </Link>

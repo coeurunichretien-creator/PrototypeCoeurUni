@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, CaretRight, Pause, Play, SealCheck, X } from "@phosphor-icons/react";
+import { ArrowLeft, CaretRight, Heart, Pause, Play, SealCheck, UsersThree, X } from "@phosphor-icons/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -473,5 +473,29 @@ export function Recorder({ onDone, max = 120 }: { onDone: (sec: number, audio?: 
       {error ? <p role="alert" className="mt-3 text-center text-[13.5px] leading-snug text-danger">{error}</p>
         : <p className="mt-3 text-[13.5px] text-muted">{state === "rec" ? "Enregistrement en cours. Touchez pour arrêter." : state === "asking" ? "Autorisez le micro pour commencer." : `Touchez pour enregistrer, ${duration(max)} maximum`}</p>}
     </div>
+  );
+}
+
+/** Ce qui me relie à un membre dans la messagerie : un Match, une amitié, ou les deux. */
+export type ChatLink = { match: boolean; friend: boolean };
+
+/** Étiquettes « Match » et « Ami » d'une conversation. Le violet est réservé au Match, le gris à l'amitié. */
+export function LinkTags({ match, friend, className }: ChatLink & { className?: string }) {
+  if (!match && !friend) return null;
+  return (
+    <span className={cx("flex shrink-0 items-center gap-1", className)}>
+      {match && <span className="inline-flex items-center gap-1 rounded-full bg-brand-100 px-1.5 py-px text-[11.5px] font-semibold leading-[1.45] text-brand-700"><Heart size={11} weight="fill" aria-hidden />Match</span>}
+      {friend && <span className="inline-flex items-center gap-1 rounded-full bg-mist px-1.5 py-px text-[11.5px] font-semibold leading-[1.45] text-muted ring-1 ring-inset ring-line"><UsersThree size={12} weight="fill" aria-hidden />Ami</span>}
+    </span>
+  );
+}
+
+/** Pastille posée sur la photo : un cœur violet pour un Match, des personnes grises pour un ami. Le Match l'emporte. */
+export function LinkBadge({ match, friend, size = 20 }: ChatLink & { size?: number }) {
+  if (!match && !friend) return null;
+  return (
+    <span aria-hidden style={{ width: size, height: size }} className={cx("absolute -left-0.5 -top-0.5 grid place-items-center rounded-full ring-2 ring-white", match ? "bg-brand-500 text-white" : "bg-muted text-white")}>
+      {match ? <Heart size={size * 0.56} weight="fill" /> : <UsersThree size={size * 0.62} weight="fill" />}
+    </span>
   );
 }
