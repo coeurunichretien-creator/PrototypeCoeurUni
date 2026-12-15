@@ -1,18 +1,20 @@
 "use client";
 
-import { ArrowLeft, Check, Crown, Eye, HandsPraying, Heart, SlidersHorizontal } from "@phosphor-icons/react";
+import { ArrowLeft, Check, Crown, Eye, HandsPraying, Heart, Microphone, SlidersHorizontal, SquaresFour } from "@phosphor-icons/react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { PaySheet } from "@/components/shared";
 import { Btn, Sheet } from "@/components/ui";
-import { FREE_LIKES_PER_DAY, PRAYER_QUOTA, PRAYER_QUOTA_PREMIUM, PREMIUM_PLANS } from "@/lib/data";
+import { FREE_LIKES_PER_DAY, PRAYER_QUOTA, PRAYER_QUOTA_PREMIUM, PREMIUM_PLANS, VOICE_LIMITS } from "@/lib/data";
 import { isPremium, useStore } from "@/lib/store";
 import { cx, fcfa } from "@/lib/utils";
 
 const PERKS = [
+  { Icon: SquaresFour, title: "Découverte des profils", text: "Parcourez plusieurs membres d'un seul regard, triez-les et ouvrez les profils qui vous parlent." },
   { Icon: Eye, title: "Voir qui vous a liké", text: "Découvrez les membres intéressés et matchez sans attendre." },
   { Icon: Heart, title: "Likes illimités", text: `Au lieu de ${FREE_LIKES_PER_DAY} par jour avec l'offre gratuite.` },
   { Icon: SlidersHorizontal, title: "Filtres avancés", text: "Comptes certifiés, membres en ligne, pratique régulière." },
+  { Icon: Microphone, title: "Messages vocaux plus longs", text: `Jusqu'à ${VOICE_LIMITS.premium.maxSec / 60} minutes par message et ${VOICE_LIMITS.premium.perDay} par jour, au lieu de ${VOICE_LIMITS.free.maxSec / 60} minute et ${VOICE_LIMITS.free.perDay} par jour.` },
   { Icon: HandsPraying, title: "Plus d'intentions de prière", text: `${PRAYER_QUOTA_PREMIUM.ecrit} écrites et ${PRAYER_QUOTA_PREMIUM.audio} audio par mois, au lieu de ${PRAYER_QUOTA.ecrit} et ${PRAYER_QUOTA.audio}. Soutenir et commenter restent gratuits pour tous.` },
 ];
 

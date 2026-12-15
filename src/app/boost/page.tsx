@@ -1,10 +1,10 @@
 "use client";
 
-import { Lightning } from "@phosphor-icons/react";
+import { CalendarHeart, HandsPraying, Lightning } from "@phosphor-icons/react";
 import { useState } from "react";
 import { PaySheet } from "@/components/shared";
-import { Btn, Header, Portrait } from "@/components/ui";
-import { BOOSTS } from "@/lib/data";
+import { Btn, Header, Portrait, Row } from "@/components/ui";
+import { BOOSTS, PROMOTIONS } from "@/lib/data";
 import { isBoosted, useStore } from "@/lib/store";
 import { cx, fcfa, remaining } from "@/lib/utils";
 
@@ -37,6 +37,12 @@ export default function Boost() {
               <span className="block text-[12.5px] text-muted">{fcfa(Math.round(b.price / b.days))} par jour</span>
             </button>
           ))}
+        </div>
+
+        <h2 className="mt-8 font-display text-[18px] font-semibold">Mettre aussi en avant</h2>
+        <div className="mt-2 divide-y divide-line/70 overflow-hidden rounded-[20px] border border-line">
+          <Row href="/accueil?vue=prieres" icon={<HandsPraying size={20} />} title="Une intention de prière" sub={`Depuis votre intention, dès ${fcfa(PROMOTIONS.priere.plans[0].price)} la journée`} />
+          <Row href="/evenements?vue=miens" icon={<CalendarHeart size={20} />} title="Un événement" sub={`Depuis la fiche de votre événement, dès ${fcfa(PROMOTIONS.evenement.plans[0].price)} la journée`} />
         </div>
       </div>
       <div className="sticky bottom-0 border-t border-line/70 bg-white px-5 pb-4 pt-3 safe-b">

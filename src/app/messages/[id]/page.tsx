@@ -1,15 +1,140 @@
 "use client";
 
-import { ArrowLeft, DotsThreeVertical, Flag, HeartBreak, Keyboard, PaperPlaneRight, ImageSquare, Smiley, UserCircle, X } from "@phosphor-icons/react";
+import { ArrowLeft, Crown, DotsThreeVertical, Flag, HeartBreak, Keyboard, Microphone, PaperPlaneRight, Pause, Play, ImageSquare, Smiley, Trash, UserCircle, X } from "@phosphor-icons/react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { MemberMenu } from "@/components/shared";
-import { Btn, Certified, IconBtn, Portrait, Row, Sheet } from "@/components/ui";
-import { byId } from "@/lib/data";
-import { useStore, type Message } from "@/lib/store";
-import { clock, cx, emojiOnly } from "@/lib/utils";
-import { loadImage, TEXT } from "@/lib/limits";
+import { AudioPlayer, Btn, Certified, IconBtn, Portrait, Row, Sheet } from "@/components/ui";
+import { VOICE_LIMITS, byId } from "@/lib/data";
+import { isPremium, useStore, type Message } from "@/lib/store";
+import { clock, cx, emojiOnly, mmss } from "@/lib/utils";
+import { AUDIO, loadImage, TEXT } from "@/lib/limits";
+
+const WAVE = [0.35, 0.7, 0.5, 0.9, 0.4, 0.75, 0.55, 1, 0.45, 0.8, 0.6, 0.95, 0.4, 0.7, 0.5, 0.85, 0.35, 0.65, 0.9, 0.5, 0.75, 0.4, 0.6, 0.85];
+
+/**
+ * Enregistrement d'un message vocal dans la barre de saisie : le compteur tourne pendant qu'on parle,
+ * on peut mettre en pause pour se réécouter, reprendre, supprimer ou envoyer.
+ */
+function VoiceBar({ max, onSend, onCancel, onError }: { max: number; onSend: (sec: number, audio: string) => void; onCancel: () => void; onError: (text: string) => void }) {
+  const [state, setState] = useState<"asking" | "rec" | "paused">("asking");
+  const [ms, setMs] = useState(0);
+  const [preview, setPreview] = useState("");
+  const [playing, setPlaying] = useState(false);
+  const rec = useRef<MediaRecorder | null>(null);
+  const chunks = useRef<Blob[]>([]);
+  const acc = useRef(0);
+  const since = useRef(0);
+  const player = useRef<HTMLAudioElement | null>(null);
+  const out = useRef({ onSend, onError, send: false });
+  useEffect(() => { out.current.onSend = onSend; out.current.onError = onError; }, [onSend, onError]);
+  const elapsed = () => acc.current + (rec.current?.state === "recording" ? Date.now() - since.current : 0);
+
+  const stopPlayer = () => { player.current?.pause(); player.current = null; setPlaying(false); };
+  const pause = () => {
+    const r = rec.current;
+    if (r?.state !== "recording") return;
+    acc.current += Date.now() - since.current;
+    r.pause();
+    // Demande ce qui a été enregistré jusqu'ici, pour pouvoir le réécouter avant d'envoyer.
+    r.requestData();
+    setMs(acc.current);
+    setState("paused");
+  };
+  const resume = () => {
+    const r = rec.current;
+    if (r?.state !== "paused" || acc.current >= max * 1000) return;
+    stopPlayer();
+    since.current = Date.now();
+    r.resume();
+    setState("rec");
+  };
+
+  useEffect(() => {
+    let off = false;
+    const fail = (t: string) => { if (!off) out.current.onError(t); };
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") { fail("Ce navigateur ne permet pas d'enregistrer la voix."); return; }
+    navigator.mediaDevices.getUserMedia({ audio: true }).then((stream) => {
+      if (off) return stream.getTracks().forEach((t) => t.stop());
+      const r = new MediaRecorder(stream, { audioBitsPerSecond: AUDIO.bitsPerSecond });
+      r.ondataavailable = (e) => {
+        if (e.data.size) chunks.current.push(e.data);
+        if (r.state === "paused") setPreview((old) => { if (old) URL.revokeObjectURL(old); return URL.createObjectURL(new Blob(chunks.current, { type: r.mimeType || "audio/webm" })); });
+      };
+      r.onstop = () => {
+        stream.getTracks().forEach((t) => t.stop());
+        if (!out.current.send) return;
+        const reader = new FileReader();
+        reader.onload = () => out.current.onSend(Math.max(1, Math.round(acc.current / 1000)), String(reader.result));
+        reader.readAsDataURL(new Blob(chunks.current, { type: r.mimeType || "audio/webm" }));
+      };
+      rec.current = r;
+      since.current = Date.now();
+      r.start();
+      setState("rec");
+    }).catch(() => fail("Le micro n'est pas accessible. Autorisez-le dans votre navigateur, puis réessayez."));
+    return () => {
+      off = true;
+      player.current?.pause();
+      const r = rec.current;
+      if (r && r.state !== "inactive") r.stop();
+    };
+  }, []);
+
+  // Le compteur avance pendant l'enregistrement ; à la durée maximale, l'enregistrement se met en pause.
+  useEffect(() => {
+    if (state !== "rec") return;
+    const t = setInterval(() => {
+      const now = elapsed();
+      setMs(now);
+      if (now >= max * 1000) pause();
+    }, 200);
+    return () => clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state, max]);
+  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
+
+  const listen = () => {
+    if (playing) return stopPlayer();
+    if (!preview) return;
+    const a = new Audio(preview);
+    player.current = a;
+    a.onended = () => setPlaying(false);
+    a.play().then(() => setPlaying(true)).catch(() => setPlaying(false));
+  };
+  const send = () => {
+    const r = rec.current;
+    if (!r || r.state === "inactive") return;
+    if (r.state === "recording") acc.current += Date.now() - since.current;
+    stopPlayer();
+    out.current.send = true;
+    r.stop();
+  };
+  const sec = Math.min(max, Math.floor(ms / 1000));
+  const full = sec >= max;
+  const last = max - sec <= 10;
+
+  return (
+    <div className="px-2 pb-3 pt-2.5 safe-b">
+      <div className="flex h-[52px] items-center gap-1 rounded-full bg-mist pl-1 pr-1">
+        <button aria-label="Supprimer l'enregistrement" onClick={onCancel} className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-danger transition active:scale-90"><Trash size={22} /></button>
+        {state === "paused"
+          ? <button aria-label={playing ? "Arrêter l'écoute" : "Réécouter"} disabled={!preview} onClick={listen} className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white text-brand-600 shadow-soft transition active:scale-90 disabled:opacity-50">{playing ? <Pause size={16} weight="fill" /> : <Play size={16} weight="fill" />}</button>
+          : <span className={cx("mx-2.5 h-3 w-3 shrink-0 rounded-full bg-danger", state === "rec" && "animate-pulse")} aria-hidden />}
+        <span role="timer" aria-live="off" className={cx("w-[46px] shrink-0 text-center font-display text-[18px] font-semibold tabular-nums", last ? "text-danger" : "text-ink")}>{mmss(sec)}</span>
+        <div className="flex h-7 min-w-0 flex-1 items-center gap-[3px] overflow-hidden" aria-hidden>
+          {WAVE.map((b, i) => <span key={i} className={cx("w-[3px] shrink-0 origin-center rounded-full", state === "rec" ? "bg-brand-500" : "bg-brand-300")} style={{ height: `${b * 100}%`, animation: state === "rec" ? `wave ${0.5 + (i % 5) * 0.12}s ease-in-out ${i * 0.04}s infinite` : "none", transform: state === "rec" ? undefined : "scaleY(0.45)" }} />)}
+        </div>
+        {state === "rec"
+          ? <button aria-label="Mettre en pause" onClick={pause} className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-danger transition active:scale-90"><Pause size={24} weight="fill" /></button>
+          : <button aria-label="Reprendre l'enregistrement" disabled={state === "asking" || full} onClick={resume} className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-danger transition active:scale-90 disabled:opacity-35"><Microphone size={24} weight="fill" /></button>}
+        <button aria-label="Envoyer le message vocal" disabled={state === "asking" || ms < 600} onClick={send} className="grid h-[44px] w-[44px] shrink-0 place-items-center rounded-full bg-brand-500 text-white transition active:scale-90 disabled:bg-brand-200"><PaperPlaneRight size={20} weight="fill" /></button>
+      </div>
+      <p aria-live="polite" className="mt-1.5 px-3 text-center text-[12.5px] text-muted">{state === "asking" ? "Autorisez le micro pour commencer." : full ? `Durée maximale atteinte (${mmss(max)}). Réécoutez, puis envoyez ou supprimez.` : state === "paused" ? "En pause. Réécoutez, reprenez, ou envoyez." : last ? `Encore ${max - sec} s` : `${mmss(max)} maximum`}</p>
+    </div>
+  );
+}
 
 const STARTERS = ["Quel verset t'accompagne en ce moment ?", "Comment as-tu rencontré la foi ?", "À quoi ressemble ton dimanche idéal ?"];
 
@@ -23,7 +148,10 @@ export default function Chat() {
   const typing = useStore((s) => !!s.typing[id]);
   const seeOnline = useStore((s) => s.privacy.showOnline);
   const matched = useStore((s) => s.matches.some((x) => x.memberId === id));
-  const { sendMessage, openChat, unmatch, say } = useStore.getState();
+  const premium = useStore(isPremium);
+  const { sendMessage, openChat, unmatch, say, voiceLeft } = useStore.getState();
+  const [voice, setVoice] = useState(false);
+  const [recording, setRecording] = useState(false);
   const [text, setText] = useState("");
   const [draft, setDraft] = useState<string | null>(null);
   const [emojis, setEmojis] = useState(false);
@@ -46,6 +174,13 @@ export default function Chat() {
     sendMessage(id, t.trim(), draft ? { image: draft } : undefined);
     setText("");
     setDraft(null);
+  };
+  // Le quota est relu à chaque ouverture de la feuille : il dépend des messages vocaux déjà envoyés aujourd'hui.
+  const quota = voiceLeft();
+  const startVoice = () => {
+    setEmojis(false);
+    if (quota.left <= 0) return setVoice(true);
+    setRecording(true);
   };
   const attach = async (file?: File) => {
     if (!file) return;
@@ -81,7 +216,7 @@ export default function Chat() {
           <div className="flex justify-center"><Portrait who={m} size={76} ring="story" /></div>
           <p className="mt-2.5 text-[14.5px] leading-snug text-muted">Vous avez matché avec <span className="font-semibold text-ink">{m.firstName}</span>. Restez vous-même, et ne partagez jamais d'argent ni de coordonnées bancaires.</p>
         </div>
-        {messages.filter((x) => x.text || x.image).map((msg, i, messages) => {
+        {messages.filter((x) => x.text || x.image || x.audio).map((msg, i, messages) => {
           const day = new Date(msg.at).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
           const showDay = day !== lastDay;
           lastDay = day;
@@ -91,7 +226,12 @@ export default function Chat() {
             <div key={msg.id}>
               {showDay && <div className="my-3 text-center text-[12.5px] font-medium first-letter:uppercase text-faint">{day}</div>}
               <div className={cx("flex", mine ? "justify-end" : "justify-start", tail ? "mb-2.5" : "mb-0.5")}>
-                {msg.image ? (
+                {msg.audio ? (
+                  <div className={cx("w-[88%] max-w-[330px] rounded-[22px] p-1.5", mine ? "bg-brand-500" : "bg-white shadow-soft", tail && (mine ? "rounded-br-md" : "rounded-bl-md"))}>
+                    <AudioPlayer sec={msg.audioSec ?? 1} src={msg.audio} tone={mine ? "white" : "brand"} />
+                    {tail && <span className={cx("block px-2 pb-0.5 pt-1 text-right text-[11px]", mine ? "text-white/70" : "text-faint")}>Message vocal, {clock(msg.at)}</span>}
+                  </div>
+                ) : msg.image ? (
                   <div className={cx("max-w-[72%] overflow-hidden rounded-[22px]", mine ? "bg-brand-500 text-white" : "bg-white text-ink shadow-soft", tail && (mine ? "rounded-br-md" : "rounded-bl-md"))}>
                     <button onClick={() => setView(msg)} aria-label="Agrandir la photo" className="relative block w-full">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -127,7 +267,7 @@ export default function Chat() {
         </div>
       )}
       <div className="shrink-0 border-t border-line/70 bg-white">
-        {(draft || reading) && (
+        {!recording && (draft || reading) && (
           <div className="flex items-center gap-3 px-3 pt-2.5">
             {draft ? (
               <span className="relative">
@@ -139,7 +279,8 @@ export default function Chat() {
             <span className="text-[14px] text-muted">{reading ? "Préparation…" : "Photo prête. Ajoutez un message si vous voulez."}</span>
           </div>
         )}
-        <div className={cx("flex items-end gap-1.5 px-2 pt-2.5", emojis ? "pb-2" : "pb-3 safe-b")}>
+        {recording && <VoiceBar max={quota.maxSec} onCancel={() => setRecording(false)} onError={(t) => { setRecording(false); say(t, "warn"); }} onSend={(sec, audio) => { setRecording(false); sendMessage(id, "", { audio, audioSec: sec }); }} />}
+        <div className={cx("flex items-end gap-1.5 px-2 pt-2.5", emojis ? "pb-2" : "pb-3 safe-b", recording && "hidden")}>
           <input ref={picker} type="file" accept="image/*" hidden onChange={(e) => { attach(e.target.files?.[0]); e.target.value = ""; }} />
           <button aria-label="Envoyer une photo" onClick={() => picker.current?.click()} className="grid h-[46px] w-10 shrink-0 place-items-center rounded-full text-brand-600 transition active:scale-90"><ImageSquare size={25} /></button>
           <div className="flex min-w-0 flex-1 items-end rounded-[23px] bg-mist focus-within:ring-2 focus-within:ring-brand-300">
@@ -147,7 +288,10 @@ export default function Chat() {
             <button aria-label={emojis ? "Fermer les emojis" : "Ajouter un emoji"} aria-expanded={emojis} onClick={() => setEmojis(!emojis)} className={cx("grid h-[46px] w-11 shrink-0 place-items-center rounded-full transition active:scale-90", emojis ? "text-brand-600" : "text-muted")}>{emojis ? <Keyboard size={23} /> : <Smiley size={24} />}</button>
           </div>
           {text.length >= TEXT.message * 0.9 && <span aria-live="polite" className="self-center text-[12px] tabular-nums text-muted">{TEXT.message - text.length}</span>}
-          <button aria-label="Envoyer" disabled={!text.trim() && !draft} onClick={() => send()} className="ml-0.5 grid h-[46px] w-[46px] shrink-0 place-items-center rounded-full bg-brand-500 text-white transition active:scale-90 disabled:bg-brand-200"><PaperPlaneRight size={21} weight="fill" /></button>
+          {/* Champ vide : le bouton d'envoi devient le micro, pour un message vocal. */}
+          {!text.trim() && !draft
+            ? <button aria-label="Enregistrer un message vocal" onClick={startVoice} className="ml-0.5 grid h-[46px] w-[46px] shrink-0 place-items-center rounded-full bg-brand-500 text-white transition active:scale-90"><Microphone size={22} weight="fill" /></button>
+            : <button aria-label="Envoyer" onClick={() => send()} className="ml-0.5 grid h-[46px] w-[46px] shrink-0 place-items-center rounded-full bg-brand-500 text-white transition active:scale-90"><PaperPlaneRight size={21} weight="fill" /></button>}
         </div>
         {emojis && (
           <div role="group" aria-label="Emojis" className="app-scroll grid max-h-[212px] grid-cols-8 gap-0.5 overflow-y-auto border-t border-line/70 px-2 pb-3 pt-2 safe-b">
@@ -169,6 +313,16 @@ export default function Chat() {
           {view.text && <p className="shrink-0 px-5 pb-6 pt-3 text-center text-[15.5px] text-white">{view.text}</p>}
         </div>
       )}
+
+      <Sheet open={voice} onClose={() => setVoice(false)} title="Message vocal">
+        {voice ? (
+          <>
+            <p className="text-[15.5px] leading-relaxed text-muted">Vous avez envoyé vos {quota.perDay} messages vocaux du jour. Ils reviennent demain, et vous pouvez toujours écrire à {m.firstName}.</p>
+            {!premium && <Btn href="/premium" full tone="gold" className="mt-5"><Crown size={20} weight="fill" />{VOICE_LIMITS.premium.perDay} messages vocaux par jour avec Premium</Btn>}
+            <Btn full tone="ghost" className="mt-2" onClick={() => setVoice(false)}>Écrire un message</Btn>
+          </>
+        ) : null}
+      </Sheet>
 
       <Sheet open={menu} onClose={() => setMenu(false)} title={m.firstName}>
         <div className="-mx-4 divide-y divide-line">

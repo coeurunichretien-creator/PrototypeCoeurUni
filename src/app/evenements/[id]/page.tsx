@@ -5,13 +5,13 @@ import { useParams, useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { DateBlock, FeaturedBadge, FriendsGoing, TicketCode, seatsLabel } from "@/components/events";
 import { seatCode, ticketImage } from "@/lib/ticket";
-import { PaySheet, shareLink } from "@/components/shared";
+import { PaySheet, VideoThumb, shareLink } from "@/components/shared";
 import { Btn, Missing, Portrait, Sheet } from "@/components/ui";
 import { FEATURE_PLANS, PRO_FEATURE_DISCOUNT, SERVICE_FEE, byId } from "@/lib/data";
 import Link from "next/link";
 import { fromPrice, hasEnded, hasPresale, isDoorPrice, isFeatured, serviceFee, tierLeft, tierPrice } from "@/lib/events";
 import { isPro, useStore } from "@/lib/store";
-import { cx, eventDate, fcfa } from "@/lib/utils";
+import { cx, eventDate, fcfa, youtubeId } from "@/lib/utils";
 
 export default function EventDetail() {
   const { id } = useParams<{ id: string }>();
@@ -54,7 +54,8 @@ export default function EventDetail() {
   const plan = plans.find((p) => p.days === promoteDays) ?? plans[1];
   const dayMonth = (t: number) => new Date(t).toLocaleDateString("fr-FR", { day: "numeric", month: "long" });
   const ended = hasEnded(e);
-  const canBook = !e.pending && !ticket && !seats.full && !ended;
+  const canBook = !e.pending && !ticket && !seats.full && !ended && !e.open;
+  const vid = e.video ? youtubeId(e.video) : null;
   const canPromote = !!e.mine && !e.pending && !ended;
   const back = () => (window.history.length > 1 ? router.back() : router.replace("/evenements"));
   const toAgenda = () => {
@@ -147,10 +148,10 @@ export default function EventDetail() {
             <span className="min-w-0 flex-1"><span className="block font-medium">{e.place}</span><span className="block text-[14px] text-muted">{e.online ? "Le lien vous est envoyé après inscription" : `${e.city}, ${e.country}`}</span></span>
             {!e.online && <a href={maps.route} target="_blank" rel="noreferrer" className="flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-brand-50 px-3.5 text-[14px] font-semibold text-brand-700 transition active:scale-95"><NavigationArrow size={17} weight="fill" />Itinéraire</a>}
           </li>
-          <li className="flex items-center gap-3 text-[15.5px]"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand-50 text-brand-600"><UsersThree size={19} /></span><span><span className="block font-medium">{e.taken} participants</span><span className={cx("block text-[14px]", seats.warn ? "font-semibold text-danger" : "text-muted")}>{seats.text}</span></span></li>
+          <li className="flex items-center gap-3 text-[15.5px]"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand-50 text-brand-600"><UsersThree size={19} /></span><span><span className="block font-medium">{e.open ? "Entrée libre" : `${e.taken} participants`}</span><span className={cx("block text-[14px]", seats.warn ? "font-semibold text-danger" : "text-muted")}>{e.open ? "Sans billet ni inscription" : seats.text}</span></span></li>
         </ul>
 
-        {e.mine && !e.pending && (
+        {e.mine && !e.pending && !e.open && (
           <div className="mt-5 rounded-[20px] bg-brand-50 p-4">
             <Link href={`/evenements/${e.id}/gestion`} className="flex items-center gap-3 transition active:scale-[0.99]">
               <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white text-brand-600"><ChartBar size={20} weight="fill" /></span>
@@ -216,7 +217,13 @@ export default function EventDetail() {
         )}
 
         <h2 className="mt-7 font-display text-[18px] font-semibold">À propos</h2>
-        <p className="mt-2 text-[16px] leading-[1.6]">{e.description}</p>
+        <p className="mt-2 whitespace-pre-line text-[16px] leading-[1.6]">{e.description}</p>
+        {vid && (
+          <>
+            <h2 className="mt-7 font-display text-[18px] font-semibold">En vidéo</h2>
+            <VideoThumb id={vid} title={e.title} className="mt-3 rounded-[20px]" />
+          </>
+        )}
 
         {e.program.length > 0 && (
           <>
@@ -257,12 +264,13 @@ export default function EventDetail() {
       </div>
 
       <div className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-4 border-t border-line/70 bg-white px-5 pb-4 pt-3 safe-b">
-        <div><div className="font-display text-[20px] font-semibold leading-none">{e.tiers.length > 1 && <span className="mr-1 text-[13px] font-medium text-muted">Dès</span>}{fcfa(fromPrice(e))}</div><div className="mt-1 text-[12.5px] text-muted">{!paid ? "Entrée libre" : !presale ? "par personne" : door ? "tarif jour J" : "tarif prévente"}</div></div>
+        <div><div className="font-display text-[20px] font-semibold leading-none">{e.tiers.length > 1 && <span className="mr-1 text-[13px] font-medium text-muted">Dès</span>}{fcfa(fromPrice(e))}</div><div className="mt-1 text-[12.5px] text-muted">{e.open ? "Sans inscription" : !paid ? "Sur inscription" : !presale ? "par personne" : door ? "tarif jour J" : "tarif prévente"}</div></div>
         {e.pending ? <Btn tone="soft" className="flex-1" onClick={() => setWithdraw(true)}>Retirer ma proposition</Btn>
           : ended ? <Btn disabled className="flex-1">Événement terminé</Btn>
           : e.mine ? <Btn className="flex-1" onClick={() => shareLink(e.title, say, `/evenements/${e.id}`)}><ShareFat size={20} />Partager mon événement</Btn>
           : ticket ? <Btn tone="soft" className="flex-1" onClick={() => setShowTicket(true)}><Ticket size={20} />{places > 1 ? "Voir mes billets" : "Voir mon billet"}</Btn>
           : seats.full ? <Btn tone="soft" className="flex-1" onClick={() => { toggleInterested(e.id); say(saved ? "Retiré de vos événements" : "Nous vous préviendrons si une place se libère"); }}>{saved ? "Alerte activée" : "Complet, me prévenir"}</Btn>
+          : e.open ? <Btn tone={saved ? "soft" : undefined} className="flex-1" onClick={() => { toggleInterested(e.id); say(saved ? "Retiré de vos événements" : "Ajouté à vos événements"); }}><BookmarkSimple size={20} weight={saved ? "fill" : "regular"} />{saved ? "Dans mes événements" : "Ça m'intéresse"}</Btn>
           : <Btn className="flex-1" onClick={book}>{paid ? "Choisir mon billet" : "Je participe"}</Btn>}
       </div>
 

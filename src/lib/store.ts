@@ -3,8 +3,8 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import {
-  AUTO_REPLIES, BOOSTS, CEvent, COMMUNITY_ONLY, Comment, FREE_EVENTS_PER_MONTH, FREE_LIKES_PER_DAY, Gender, MEMBERS, PRAYER_QUOTA, PRAYER_QUOTA_PREMIUM, PREMIUM_PLANS, PRO_PLANS, Post, PostKind, Prayer,
-  REFERRAL_GOAL, Story, byId, seedEvents, seedPosts, seedPrayers, seedStories,
+  AUTO_REPLIES, CEvent, COMMUNITY_ONLY, Comment, FREE_EVENTS_PER_MONTH, FREE_LIKES_PER_DAY, Gender, MEMBERS, MotivationId, PRAYER_QUOTA, PRAYER_QUOTA_PREMIUM, PREMIUM_PLANS, PRO_PLANS, Post, PostKind, Prayer,
+  PROMOTIONS, REFERRAL_GOAL, Story, VOICE_LIMITS, byId, seedEvents, seedPosts, seedPrayers, seedStories,
 } from "./data";
 import { hasEnded, serviceFee, tierPrice } from "./events";
 import { seatCode } from "./ticket";
@@ -14,11 +14,17 @@ export type Me = {
   firstName: string; lastName: string; gender: Gender; birth: string; country: string; city: string; bio: string;
   photo?: string; avatar?: number; confession: string; practice: string; church: string; intent: string; timeline: string;
   expectations: string[]; interests: string[]; job: string;
+  /** Raisons de rejoindre CoeurUni. Sans « mariage », le membre n'apparaît pas dans les rencontres. */
+  motivations: MotivationId[];
+  /** Photo de couverture du profil (facultative). */
+  cover?: string;
 };
+/** Vrai si le membre a rejoint CoeurUni (aussi) pour rencontrer quelqu'un. */
+export const wantsDating = (me: Pick<Me, "motivations"> | null | undefined) => !!me?.motivations?.includes("mariage");
 
 export type NotifType = "like" | "match" | "message" | "comment" | "ami" | "recompense" | "priere" | "evenement" | "compte";
 export type Notif = { id: string; type: NotifType; title: string; text: string; at: number; read: boolean; href: string; actorId?: string };
-export type MessageMedia = { image?: string };
+export type MessageMedia = { image?: string; audio?: string; audioSec?: number };
 export type Message = { id: string; from: "me" | "them"; text: string; at: number } & MessageMedia;
 export type Match = { memberId: string; at: number };
 export type Filters = { country: string; city: string; ageMin: number; ageMax: number; confession: string; intent: string; certifiedOnly: boolean; onlineOnly: boolean; practice: string };
@@ -117,6 +123,12 @@ type Actions = {
   prayerQuota: () => { ecrit: number; audio: number };
   addPrayer: (kind: "ecrit" | "audio", text: string, audioSec?: number, audio?: string) => boolean;
   support: (id: string) => void;
+  /** L'auteur remercie ceux qui ont prié pour son intention. */
+  thankPrayer: (id: string, text: string) => void;
+  /** Met une intention de l'utilisateur en avant, ou prolonge la mise en avant. */
+  featurePrayer: (id: string, days: number) => void;
+  /** Messages vocaux encore possibles aujourd'hui, et durée maximale d'un message, selon l'offre. */
+  voiceLeft: () => { left: number; maxSec: number; perDay: number };
   rsvp: (eventId: string, tierId?: string, qty?: number) => void;
   /** Met l'événement de l'organisateur à la une, ou prolonge la mise à la une. */
   featureEvent: (eventId: string, days: number) => void;
@@ -186,7 +198,19 @@ function seedRelations(me: Me, now: number): Partial<Data> {
   const likedMe = p.filter((m) => m.likesMe && m.id !== first.id).map((m) => m.id);
   const H = 3600_000;
   const code = (me.firstName.slice(0, 5).toUpperCase().normalize("NFD").replace(/[^A-Z]/g, "") || "COEUR") + "-" + Math.floor(1000 + Math.random() * 9000);
+  const base = {
+    friends: { jeanne: "friend", marthe: "friend", pasteur: "friend", aimee: "received" } as Data["friends"],
+    referral: { code, filleuls: [{ name: "Kossi A.", at: now - 48 * H }], claimed: "" },
+    ambientAt: now + 30_000,
+  };
+  const social: Notif[] = [
+    { id: uid(), type: "ami", title: "Demande d'ami", text: "Aimée Lukusa souhaite rejoindre vos amis.", at: now - 3 * H, read: false, href: "/communaute", actorId: "aimee" },
+    { id: uid(), type: "compte", title: "Bienvenue sur CoeurUni", text: "Certifiez votre compte pour inspirer confiance aux autres membres.", at: now - 60_000, read: true, href: "/certification" },
+  ];
+  // Venu pour la communauté, la prière ou la foi : pas de likes, pas de Match, profil absent des rencontres.
+  if (!wantsDating(me)) return { ...base, notifs: social };
   return {
+    ...base,
     likedMe,
     matches: [{ memberId: first.id, at: now - 20 * H }],
     chats: {
@@ -196,15 +220,11 @@ function seedRelations(me: Me, now: number): Partial<Data> {
       ],
     },
     unread: { [first.id]: 2 },
-    friends: { jeanne: "friend", marthe: "friend", pasteur: "friend", aimee: "received" },
-    referral: { code, filleuls: [{ name: "Kossi A.", at: now - 48 * H }], claimed: "" },
     notifs: [
       { id: uid(), type: "match", title: "Nouveau Match", text: `${first.firstName} et vous avez un intérêt réciproque.`, at: now - 20 * H, read: false, href: `/messages/${first.id}`, actorId: first.id },
       { id: uid(), type: "like", title: "Votre profil plaît", text: `${likedMe.length} membres ont liké votre profil.`, at: now - 6 * H, read: false, href: "/rencontres/likes" },
-      { id: uid(), type: "ami", title: "Demande d'ami", text: "Aimée Lukusa souhaite rejoindre vos amis.", at: now - 3 * H, read: false, href: "/communaute", actorId: "aimee" },
-      { id: uid(), type: "compte", title: "Bienvenue sur CoeurUni", text: "Certifiez votre compte pour inspirer confiance aux autres membres.", at: now - 60_000, read: true, href: "/certification" },
+      ...social,
     ],
-    ambientAt: now + 30_000,
   };
 }
 
@@ -262,7 +282,7 @@ export const useStore = create<Store>()(
       const sellOne = (eventId: string) => {
         const s = get();
         const e = s.events.find((x) => x.id === eventId && x.mine && !x.pending);
-        if (!e || hasEnded(e) || e.taken >= e.seats) return;
+        if (!e || e.open || hasEnded(e) || e.taken >= e.seats) return;
         const sold = s.sales[eventId] ?? [];
         const buyers = MEMBERS.filter((m) => !e.goingIds.includes(m.id) && !s.blocked.includes(m.id));
         const buyer = buyers.length ? buyers[Math.floor(Math.random() * buyers.length)] : MEMBERS[Math.floor(Math.random() * MEMBERS.length)];
@@ -300,7 +320,7 @@ export const useStore = create<Store>()(
           return { id: uid(), memberId, tierId: tier.id, tierName: tier.name, qty, price: tier.presale, at: now - (i + 1) * 5 * 3600_000, code: "CU-" + uid().slice(0, 6).toUpperCase(), entered: [] };
         });
         const event: CEvent = {
-          id: "mon-evenement", title: "Après-midi de louange des jeunes", category: "Jeunesse", image: "/img/e/e20.jpg", at: at.getTime(), durationH: 3,
+          id: "mon-evenement", title: "Après-midi de louange des jeunes", category: "Rencontres et rassemblements chrétiens", image: "/img/e/e20.jpg", at: at.getTime(), durationH: 3,
           city: me.city, country: me.country, place: me.church || "Salle paroissiale", tiers, presaleEnd: presaleEnd.getTime(),
           seats: tiers.reduce((n, t) => n + t.seats, 0), taken: tiers.reduce((n, t) => n + t.taken, 0), organizer: me.firstName,
           description: "Un après-midi de chants, de témoignages et de prière, préparé par les jeunes de la paroisse. Ouvert à tous, venez avec vos amis.",
@@ -367,14 +387,20 @@ export const useStore = create<Store>()(
         startDemo: (gender) => {
           const now = Date.now();
           const me: Me = gender === "homme"
-            ? { firstName: "David", lastName: "Sarr", gender, birth: "1994-03-18", country: "Sénégal", city: "Dakar", job: "Ingénieur", bio: "Dakarois, choriste à mes heures. Je cherche une femme de foi avec qui avancer, simplement et sérieusement.", photo: "/img/p/m5.jpg", confession: "Catholique", practice: "Chaque semaine à l'église", church: "Paroisse Saint-Joseph de Médina", intent: "Mariage", timeline: "D'ici 2 ans", expectations: ["Prier ensemble", "Fonder une famille", "Dialogue et écoute"], interests: ["Chorale", "Sport", "Voyages", "Lecture biblique"] }
-            : { firstName: "Marie", lastName: "Gomis", gender, birth: "1996-07-02", country: "Sénégal", city: "Dakar", job: "Enseignante", bio: "Enseignante, grande sœur de quatre. Je cherche un homme droit, qui prie et qui sait rire.", photo: "/img/p/f6.jpg", confession: "Catholique", practice: "Chaque semaine à l'église", church: "Paroisse Saint-Joseph de Médina", intent: "Mariage", timeline: "D'ici 2 ans", expectations: ["Prier ensemble", "Fonder une famille", "Fidélité"], interests: ["Chorale", "Cuisine", "Voyages", "Lecture biblique"] };
+            ? { firstName: "David", lastName: "Sarr", gender, birth: "1994-03-18", country: "Sénégal", city: "Dakar", job: "Ingénieur", bio: "Dakarois, choriste à mes heures. Je cherche une femme de foi avec qui avancer, simplement et sérieusement.", photo: "/img/p/m5.jpg", confession: "Catholique", practice: "Chaque semaine à l'église", church: "Paroisse Saint-Joseph de Médina", intent: "Mariage", timeline: "D'ici 2 ans", expectations: ["Prier ensemble", "Fonder une famille", "Dialogue et écoute"], interests: ["Chorale", "Sport", "Voyages", "Lecture biblique"], motivations: ["mariage", "amis", "priere"], cover: "/img/s/image_de_fond_communaute.jpg" }
+            : { firstName: "Marie", lastName: "Gomis", gender, birth: "1996-07-02", country: "Sénégal", city: "Dakar", job: "Enseignante", bio: "Enseignante, grande sœur de quatre. Je cherche un homme droit, qui prie et qui sait rire.", photo: "/img/p/f6.jpg", confession: "Catholique", practice: "Chaque semaine à l'église", church: "Paroisse Saint-Joseph de Médina", intent: "Mariage", timeline: "D'ici 2 ans", expectations: ["Prier ensemble", "Fonder une famille", "Fidélité"], interests: ["Chorale", "Cuisine", "Voyages", "Lecture biblique"], motivations: ["mariage", "amis", "priere"], cover: "/img/s/image_de_fond_communaute.jpg" };
           set({ ...blank(), account: { email: "demo@coeuruni.app", provider: "email", verified: true, pass: digest(DEMO_PASSWORD) }, loggedIn: true, me, ...seedRelations(me, now) });
           seedMyEvent(me, now);
         },
 
-        completeProfile: (me) => set({ me, ...seedRelations(me, Date.now()) }),
-        updateMe: (patch) => set((s) => ({ me: s.me && { ...s.me, ...patch } })),
+        completeProfile: (me) => set((s) => ({ me, ...seedRelations(me, Date.now()), privacy: { ...s.privacy, discoverable: wantsDating(me) } })),
+        updateMe: (patch) => set((s) => {
+          if (!s.me) return {};
+          const me = { ...s.me, ...patch };
+          // Ajouter ou retirer le projet de rencontre rend le profil visible ou non dans les rencontres.
+          const turned = wantsDating(me) !== wantsDating(s.me);
+          return { me, ...(turned ? { privacy: { ...s.privacy, discoverable: wantsDating(me) } } : {}) };
+        }),
         setFilters: (filters) => set({ filters }),
 
         like: (id) => {
@@ -475,6 +501,18 @@ export const useStore = create<Store>()(
           return true;
         },
         support: (id) => set((s) => ({ prayers: s.prayers.map((p) => (p.id === id ? { ...p, supported: !p.supported, supports: p.supports + (p.supported ? -1 : 1) } : p)) })),
+        thankPrayer: (id, text) => set((s) => ({ prayers: s.prayers.map((p) => (p.id === id && p.authorId === "me" ? { ...p, thanks: { text, at: Date.now() } } : p)) })),
+        featurePrayer: (id, days) => {
+          if (!PROMOTIONS.priere.plans.some((p) => p.days === days)) return;
+          set((s) => ({ prayers: s.prayers.map((p) => (p.id === id && p.authorId === "me" ? { ...p, featuredUntil: Math.max(Date.now(), p.featuredUntil ?? 0) + days * 864e5 } : p)) }));
+        },
+        voiceLeft: () => {
+          const s = get();
+          const limit = isPremium(s) ? VOICE_LIMITS.premium : VOICE_LIMITS.free;
+          const day = new Date().toDateString();
+          const sent = Object.values(s.chats).flat().filter((m) => m.from === "me" && m.audio && new Date(m.at).toDateString() === day).length;
+          return { left: Math.max(0, limit.perDay - sent), maxSec: limit.maxSec, perDay: limit.perDay };
+        },
 
         rsvp: (eventId, tierId, qty = 1) => {
           const s = get();
@@ -555,7 +593,7 @@ export const useStore = create<Store>()(
         },
         cancelPro: () => set({ proAutoRenew: false }),
         buyBoost: (days) => {
-          if (!BOOSTS.some((b) => b.days === days)) return;
+          if (!PROMOTIONS.profil.plans.some((b) => b.days === days)) return;
           set((s) => ({ boostUntil: Math.max(Date.now(), s.boostUntil) + days * 864e5, ambientAt: Date.now() + 9000, ambientIdx: 0 }));
         },
         submitCertification: () => set((s) => ({ certification: "pending", queue: [...s.queue, { id: uid(), kind: "certified", at: Date.now() + 16_000 }] })),
@@ -607,7 +645,7 @@ export const useStore = create<Store>()(
                 const thread = get().chats[id] ?? [];
                 const n = thread.filter((m) => m.from === "them").length;
                 const last = thread.at(-1);
-                const media = last?.from === "me" && !last.text && last.image ? "Merci pour la photo, elle me fait sourire 😊 Elle a été prise où ?" : null;
+                const media = last?.from !== "me" || last.text ? null : last.audio ? "Merci pour ton message vocal, ça fait plaisir d'entendre ta voix 😊" : last.image ? "Merci pour la photo, elle me fait sourire 😊 Elle a été prise où ?" : null;
                 receive(id, media ?? AUTO_REPLIES[n % AUTO_REPLIES.length], activeChat);
               }
               if (q.kind === "firstMessage" && get().matches.some((m) => m.memberId === id) && !(get().chats[id]?.length)) {
@@ -684,7 +722,7 @@ export const useStore = create<Store>()(
     },
     {
       name: "coeuruni-prototype-v1",
-      version: 5,
+      version: 6,
       // Un quota de stockage dépassé (photos importées) ne doit pas bloquer l'action en cours.
       storage: createJSONStorage(() => {
         if (typeof window === "undefined") throw new Error("pas de stockage côté serveur");

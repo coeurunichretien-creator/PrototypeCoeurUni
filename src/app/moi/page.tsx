@@ -1,6 +1,6 @@
 "use client";
 
-import { Briefcase, CalendarHeart, Crown, Gear, Gift, Lightning, PencilSimple, SealCheck, ShieldCheck, UsersThree } from "@phosphor-icons/react";
+import { Briefcase, CalendarHeart, Crown, Gear, Gift, ImageSquare, Lightning, PencilSimple, SealCheck, ShieldCheck, UsersThree } from "@phosphor-icons/react";
 import Link from "next/link";
 import { Certified, IconBtn, Portrait, Row } from "@/components/ui";
 import { REFERRAL_GOAL, confessionOf } from "@/lib/data";
@@ -24,10 +24,15 @@ export default function Moi() {
         <IconBtn href="/parametres" label="Paramètres" className="bg-white shadow-soft"><Gear size={21} /></IconBtn>
       </header>
 
-      <section className="mx-3 rounded-[26px] bg-white p-5 shadow-soft">
-        <div className="flex items-center gap-4">
-          <Portrait who={me} size={84} ring={premium ? "gold" : "story"} />
-          <div className="min-w-0 flex-1">
+      <section className="mx-3 overflow-hidden rounded-[26px] bg-white shadow-soft">
+        <Link href="/moi/modifier" aria-label={me.cover ? "Changer ma photo de couverture" : "Ajouter une photo de couverture"} className="relative block h-[112px] bg-gradient-to-br from-brand-200 via-brand-100 to-brand-50">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {me.cover ? <img src={me.cover} alt="" className="h-full w-full object-cover" /> : <span className="absolute right-3 top-3 flex items-center gap-1.5 rounded-full bg-white/85 px-3 py-1.5 text-[12.5px] font-semibold text-brand-700"><ImageSquare size={15} />Ajouter une couverture</span>}
+        </Link>
+        <div className="p-5 pt-0">
+        <div className="-mt-7 flex items-end gap-4">
+          <Portrait who={me} size={84} ring={premium ? "gold" : "story"} className="relative" />
+          <div className="min-w-0 flex-1 pt-9">
             <h2 className="flex items-center gap-1.5 font-display text-[23px] font-semibold leading-tight"><span className="truncate">{me.firstName}, {ageFrom(me.birth)}</span>{s.certification === "certified" && <Certified size={21} />}</h2>
             <p className="text-[14.5px] text-muted">{s.privacy.showCity ? `${me.city}, ${me.country}` : `${me.country} (ville masquée)`}</p>
             <div className="mt-1.5 flex flex-wrap gap-1.5">
@@ -43,6 +48,7 @@ export default function Moi() {
           ))}
         </div>
         <Link href="/moi/modifier" className="mt-3 flex h-11 items-center justify-center gap-2 rounded-full bg-brand-50 text-[15px] font-semibold text-brand-700 transition active:scale-[0.98]"><PencilSimple size={18} />Modifier mon profil</Link>
+        </div>
       </section>
 
       {s.certification !== "certified" && (

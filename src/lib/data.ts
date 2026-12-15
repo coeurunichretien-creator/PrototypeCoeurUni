@@ -12,6 +12,8 @@ export type Member = {
   city: string;
   photo?: string;
   avatar?: number;
+  /** Photo de couverture du profil (facultative). */
+  cover?: string;
   certified: boolean;
   confession: string;
   practice: string;
@@ -31,6 +33,15 @@ export type Member = {
 
 export const CONFESSIONS = ["Catholique", "Évangélique", "Protestante", "Pentecôtiste", "Orthodoxe", "Adventiste", "Autre confession chrétienne"];
 export const PRACTICES = ["Chaque semaine à l'église", "Plusieurs fois par mois", "Surtout aux grandes fêtes", "Je reviens vers la foi"];
+/** Raisons de rejoindre CoeurUni, choisies à l'inscription (plusieurs possibles). Seule la première ouvre l'espace Rencontres. */
+export const MOTIVATIONS = [
+  { id: "mariage", label: "Rencontrer quelqu'un en vue du mariage" },
+  { id: "amis", label: "Me faire des amis au sein de la communauté chrétienne" },
+  { id: "priere", label: "Partager mes intentions et recevoir du soutien dans la prière" },
+  { id: "foi", label: "Grandir dans ma foi et approfondir ma vie chrétienne" },
+  { id: "oeuvres", label: "M'engager dans des activités et des œuvres chrétiennes" },
+] as const;
+export type MotivationId = (typeof MOTIVATIONS)[number]["id"];
 export const INTENTS = ["Mariage", "Relation sérieuse menant au mariage", "Apprendre à se connaître d'abord"];
 export const TIMELINES = ["Dans l'année", "D'ici 2 ans", "Quand Dieu ouvrira la porte"];
 export const EXPECTATIONS = ["Prier ensemble", "Fonder une famille", "Servir dans l'église", "Fidélité", "Dialogue et écoute", "Projet de vie commun", "Respect des familles", "Chasteté avant le mariage"];
@@ -54,7 +65,7 @@ export const COUNTRIES: Record<string, string[]> = {
 
 export const MEMBERS: Member[] = [
   { id: "grace", firstName: "Grâce", lastName: "Mensah", gender: "femme", age: 27, country: "Togo", city: "Lomé", photo: "/img/p/f1.jpg", certified: true, confession: "Évangélique", practice: "Chaque semaine à l'église", church: "Assemblée Béthel de Lomé", intent: "Mariage", timeline: "D'ici 2 ans", job: "Infirmière", bio: "Je ris fort, je chante faux à la maison et juste à la chorale. Je cherche un homme qui prie avant de décider, et qui sait aussi danser à un mariage.", verse: "Proverbes 3, 5-6", interests: ["Chorale", "Cuisine", "Bénévolat", "Voyages"], online: true, likesMe: true },
-  { id: "esther", firstName: "Esther", lastName: "Diatta", gender: "femme", age: 29, country: "Sénégal", city: "Dakar", photo: "/img/p/f2.jpg", certified: true, confession: "Catholique", practice: "Chaque semaine à l'église", church: "Paroisse Saint-Joseph de Médina", intent: "Mariage", timeline: "Dans l'année", job: "Architecte", bio: "Casamançaise installée à Dakar. Messe du dimanche, thiéboudienne chez maman ensuite. Je veux construire un foyer où l'on se parle vrai.", verse: "1 Corinthiens 13, 4-7", interests: ["Lecture biblique", "Randonnée", "Photographie", "Lecture"], likesMe: true },
+  { id: "esther", cover: "/img/e/e9.jpg", firstName: "Esther", lastName: "Diatta", gender: "femme", age: 29, country: "Sénégal", city: "Dakar", photo: "/img/p/f2.jpg", certified: true, confession: "Catholique", practice: "Chaque semaine à l'église", church: "Paroisse Saint-Joseph de Médina", intent: "Mariage", timeline: "Dans l'année", job: "Architecte", bio: "Casamançaise installée à Dakar. Messe du dimanche, thiéboudienne chez maman ensuite. Je veux construire un foyer où l'on se parle vrai.", verse: "1 Corinthiens 13, 4-7", interests: ["Lecture biblique", "Randonnée", "Photographie", "Lecture"], likesMe: true },
   { id: "naomi", firstName: "Naomi", lastName: "Kouassi", gender: "femme", age: 31, country: "Côte d'Ivoire", city: "Abidjan", photo: "/img/p/f4.jpg", certified: false, confession: "Protestante", practice: "Plusieurs fois par mois", church: "Église Méthodiste Unie de Cocody", intent: "Relation sérieuse menant au mariage", timeline: "D'ici 2 ans", job: "Cheffe de projet", bio: "J'aime les matins calmes, le café et les Psaumes. Après quelques années tournées vers ma carrière, je suis prête à faire de la place à quelqu'un.", verse: "Psaume 37, 4", interests: ["Entrepreneuriat", "Voyages", "Louange", "Sport"], online: true, warm: true },
   { id: "ruth", firstName: "Ruth", lastName: "Ilunga", gender: "femme", age: 26, country: "RD Congo", city: "Kinshasa", photo: "/img/p/f7.jpg", certified: true, confession: "Pentecôtiste", practice: "Chaque semaine à l'église", church: "Centre Évangélique La Borne", intent: "Mariage", timeline: "Quand Dieu ouvrira la porte", job: "Étudiante en droit", bio: "Monitrice à l'école du dimanche. Je crois aux petites attentions et aux longues conversations. Pas pressée, mais sérieuse.", verse: "Ruth 1, 16", interests: ["Jeunesse", "Musique gospel", "Lecture", "Danse"], likesMe: true },
   { id: "priscille", firstName: "Priscille", lastName: "Ngo Bayiha", gender: "femme", age: 28, country: "France", city: "Paris", photo: "/img/p/f8.jpg", certified: true, confession: "Catholique", practice: "Plusieurs fois par mois", church: "Aumônerie africaine de Paris", intent: "Mariage", timeline: "D'ici 2 ans", job: "Pharmacienne", bio: "Née à Douala, grandie entre deux continents. Je cherche quelqu'un pour qui la foi n'est pas un décor, et qui n'a pas peur de la distance au début.", verse: "Jérémie 29, 11", interests: ["Voyages", "Cinéma", "Cuisine", "Chorale"], warm: true },
@@ -73,9 +84,9 @@ export const MEMBERS: Member[] = [
 
   // Membres de la communauté (amis, auteurs de publications)
   { id: "marthe", firstName: "Marthe", lastName: "Agbodjan", gender: "femme", age: 41, country: "Bénin", city: "Cotonou", photo: "/img/p/f13.jpg", certified: true, confession: "Évangélique", practice: "Chaque semaine à l'église", church: "Église Biblique de la Vie Profonde", intent: "", timeline: "", job: "Commerçante", bio: "Mariée depuis 12 ans. Ici pour encourager les plus jeunes et prier avec vous.", verse: "Psaume 23", interests: ["Bénévolat", "Cuisine", "Louange"] },
-  { id: "jeanne", firstName: "Jeanne", lastName: "Sambou", gender: "femme", age: 36, country: "Sénégal", city: "Dakar", photo: "/img/p/f14.jpg", certified: false, confession: "Catholique", practice: "Chaque semaine à l'église", church: "Paroisse des Martyrs de l'Ouganda", intent: "", timeline: "", job: "Animatrice pastorale", bio: "Responsable de la pastorale des jeunes. Toujours partante pour une veillée.", verse: "Luc 1, 46-47", interests: ["Jeunesse", "Chorale", "Voyages"], online: true },
+  { id: "jeanne", cover: "/img/e/e21.jpg", firstName: "Jeanne", lastName: "Sambou", gender: "femme", age: 36, country: "Sénégal", city: "Dakar", photo: "/img/p/f14.jpg", certified: false, confession: "Catholique", practice: "Chaque semaine à l'église", church: "Paroisse des Martyrs de l'Ouganda", intent: "", timeline: "", job: "Animatrice pastorale", bio: "Responsable de la pastorale des jeunes. Toujours partante pour une veillée.", verse: "Luc 1, 46-47", interests: ["Jeunesse", "Chorale", "Voyages"], online: true },
   { id: "aimee", firstName: "Aimée", lastName: "Lukusa", gender: "femme", age: 24, country: "RD Congo", city: "Lubumbashi", avatar: 2, certified: false, confession: "Pentecôtiste", practice: "Chaque semaine à l'église", church: "Cité Béthel", intent: "", timeline: "", job: "Styliste", bio: "Je couds, je chante, je témoigne.", verse: "Psaume 139, 14", interests: ["Danse", "Musique gospel", "Photographie"] },
-  { id: "pasteur", firstName: "Pasteur Jean", lastName: "Adjovi", gender: "homme", age: 52, country: "Togo", city: "Lomé", avatar: 6, certified: true, confession: "Évangélique", practice: "Chaque semaine à l'église", church: "Assemblée Béthel de Lomé", intent: "", timeline: "", job: "Pasteur", bio: "Trente ans de ministère, dont vingt à accompagner des couples vers le mariage.", verse: "2 Timothée 4, 7", interests: ["Lecture biblique", "Jeunesse"] },
+  { id: "pasteur", cover: "/img/s/bible_ouverte.jpg", firstName: "Pasteur Jean", lastName: "Adjovi", gender: "homme", age: 52, country: "Togo", city: "Lomé", avatar: 6, certified: true, confession: "Évangélique", practice: "Chaque semaine à l'église", church: "Assemblée Béthel de Lomé", intent: "", timeline: "", job: "Pasteur", bio: "Trente ans de ministère, dont vingt à accompagner des couples vers le mariage.", verse: "2 Timothée 4, 7", interests: ["Lecture biblique", "Jeunesse"] },
 ];
 
 /** Libellé de confession accordé au genre (« Protestant » pour un homme). */
@@ -95,7 +106,12 @@ export type Post = {
   at: number; reactions: Record<string, number>; myReaction?: string; comments: Comment[]; shares: number;
 };
 export type Story = { id: string; authorId: string; image: string; caption: string; at: number; seen?: boolean };
-export type Prayer = { id: string; authorId: string; kind: "ecrit" | "audio"; text: string; audioSec?: number; audio?: string; at: number; supports: number; supported?: boolean; comments: Comment[] };
+export type Prayer = { id: string; authorId: string; kind: "ecrit" | "audio"; text: string; audioSec?: number; audio?: string; at: number; supports: number; supported?: boolean; comments: Comment[];
+  /** Mot de remerciement de l'auteur à ceux qui ont prié. */
+  thanks?: { text: string; at: number };
+  /** Mise en avant payée par l'auteur, jusqu'à cette date. */
+  featuredUntil?: number;
+};
 
 export const REACTIONS = [
   { key: "amen", label: "Amen", emoji: "🙏" },
@@ -153,14 +169,27 @@ export function seedPrayers(now: number): Prayer[] {
     { id: "pr2", authorId: "samuel", kind: "audio", at: now - 8 * H, supports: 21, audioSec: 30, text: "Pour mon entreprise, et pour les six familles qui en dépendent.", comments: [] },
     { id: "pr3", authorId: "ruth", kind: "ecrit", at: now - 20 * H, supports: 64, text: "Examens du barreau dans deux semaines. Que le Seigneur me donne la mémoire, le calme et le sommeil.",
       comments: [{ id: "pc2", authorId: "marthe", text: "Tu réussiras. Dors, Il veille.", at: now - 18 * H }] },
-    { id: "pr4", authorId: "daniel", kind: "ecrit", at: now - 30 * H, supports: 17, text: "Action de grâce : mon titre de séjour a été renouvelé après huit mois d'attente. Merci à ceux qui ont prié.", comments: [] },
+    { id: "pr4", authorId: "daniel", kind: "ecrit", at: now - 30 * H, supports: 17, text: "Mon titre de séjour arrive à échéance et mon dossier n'avance pas depuis huit mois. Priez pour que la porte s'ouvre.", comments: [],
+      thanks: { text: "Mon titre de séjour a été renouvelé ce matin. Merci à chacun de vous d'avoir porté cette intention, Dieu est fidèle.", at: now - 3 * H } },
   ];
 }
 
 // ---------- Événements ----------
 
-export type EventCategory = "Louange" | "Veillée" | "Conférence" | "Retraite" | "Célibataires" | "Jeunesse" | "Solidarité";
-export const EVENT_CATEGORIES: EventCategory[] = ["Louange", "Veillée", "Conférence", "Retraite", "Célibataires", "Jeunesse", "Solidarité"];
+/**
+ * Catégories d'événements. La catégorie classe l'événement ; le titre et la description restent libres.
+ * Ajouter une catégorie = ajouter une ligne ici (réglable depuis l'admin en production), sans toucher aux écrans.
+ */
+export const EVENT_CATEGORIES = [
+  "Pèlerinages", "Retraites spirituelles", "Conférences et enseignements", "Messes et célébrations",
+  "Concerts et chants religieux", "Rencontres et rassemblements chrétiens", "Actions caritatives et bénévolat", "Autres événements",
+] as const;
+export type EventCategory = (typeof EVENT_CATEGORIES)[number];
+/** Libellé court pour les filtres et les étiquettes. */
+export const CATEGORY_SHORT: Record<EventCategory, string> = {
+  "Pèlerinages": "Pèlerinages", "Retraites spirituelles": "Retraites", "Conférences et enseignements": "Conférences", "Messes et célébrations": "Célébrations",
+  "Concerts et chants religieux": "Concerts", "Rencontres et rassemblements chrétiens": "Rencontres", "Actions caritatives et bénévolat": "Solidarité", "Autres événements": "Autres",
+};
 
 /** Un type de billet : prix en prévente et prix le jour J (identiques s'il n'y a pas de prévente). */
 export type TicketTier = { id: string; name: string; perks?: string; presale: number; door: number; seats: number; taken: number };
@@ -180,6 +209,10 @@ export type CEvent = {
   createdAt?: number;
   /** Visites de la fiche, pour le tableau de bord de l'organisateur. */
   views?: number;
+  /** Entrée libre : ni billet ni inscription, on vient simplement. */
+  open?: boolean;
+  /** Lien YouTube facultatif ajouté par l'organisateur (présentation, diffusion en direct). */
+  video?: string;
   /** Événement de démonstration toujours au tarif jour J. */
   alwaysDoor?: boolean;
   organizer: string; organizerId?: string; description: string; program: string[]; goingIds: string[];
@@ -197,36 +230,39 @@ export function seedEvents(now: number): CEvent[] {
   const tonight = Math.max(day(0, 20), Math.ceil((now + 2 * H) / H) * H);
   type Raw = Omit<CEvent, "seats" | "taken" | "presaleEnd"> & { seats?: number; taken?: number; presaleEnd?: number };
   const raw: Raw[] = [
-    { id: "e1", title: "Nuit de louange « Un seul cœur »", category: "Louange", image: "/img/e/e1.jpg", at: day(2, 20), durationH: 4, city: "Dakar", country: "Sénégal", place: "Grand Théâtre National", tiers: [tk("Standard", 2000, 3000, 600, 444, "Placement libre"), tk("VIP", 5000, 7000, 150, 118, "Places assises devant la scène, entrée réservée"), tk("Étudiant", 1000, 1500, 50, 50, "Carte d'étudiant demandée à l'entrée")], organizer: "Collectif Louange Dakar", organizerId: "jeanne", pro: true,
+    { id: "e1", title: "Nuit de louange « Un seul cœur »", category: "Concerts et chants religieux", image: "/img/e/e1.jpg", at: day(2, 20), durationH: 4, city: "Dakar", country: "Sénégal", place: "Grand Théâtre National", tiers: [tk("Standard", 2000, 3000, 600, 444, "Placement libre"), tk("VIP", 5000, 7000, 150, 118, "Places assises devant la scène, entrée réservée"), tk("Étudiant", 1000, 1500, 50, 50, "Carte d'étudiant demandée à l'entrée")], organizer: "Collectif Louange Dakar", organizerId: "jeanne", pro: true,
       description: "Quatre heures de louange avec les chorales de dix paroisses et assemblées de Dakar. Toutes confessions bienvenues, on vient comme on est.",
       program: ["20h00 — Accueil et prière d'ouverture", "20h30 — Chorales réunies", "22h00 — Temps d'adoration", "23h30 — Bénédiction et envoi"], goingIds: ["esther", "josue", "jeanne", "elie"] },
-    { id: "e2", title: "Soirée célibataires : se préparer au mariage", category: "Célibataires", image: "/img/e/e16.jpg", at: day(4, 18), durationH: 3, city: "Abidjan", country: "Côte d'Ivoire", place: "Espace Latrille, Cocody", tiers: [tk("Standard", 3000, 4000, 90, 77, "Enseignement, tables de discussion et buffet"), tk("VIP", 6000, 8000, 30, 20, "Table réservée et échange avec l'orateur")], organizer: "CoeurUni Abidjan", organizerId: "pasteur", pro: true,
+    { id: "e2", title: "Soirée célibataires : se préparer au mariage", category: "Rencontres et rassemblements chrétiens", image: "/img/e/e16.jpg", at: day(4, 18), durationH: 3, city: "Abidjan", country: "Côte d'Ivoire", place: "Espace Latrille, Cocody", tiers: [tk("Standard", 3000, 4000, 90, 77, "Enseignement, tables de discussion et buffet"), tk("VIP", 6000, 8000, 30, 20, "Table réservée et échange avec l'orateur")], organizer: "CoeurUni Abidjan", organizerId: "pasteur", pro: true,
       description: "Une soirée pour se rencontrer en vrai, dans un cadre sain. Enseignement court, tables de discussion par thème, puis temps libre autour d'un buffet.",
       program: ["18h00 — Accueil", "18h30 — « Choisir et être choisi », Pasteur Jean Adjovi", "19h15 — Tables de discussion", "20h15 — Buffet et échanges"], goingIds: ["naomi", "emmanuel", "pasteur"] },
-    { id: "e3", title: "Veillée de prière pour les familles", category: "Veillée", image: "/img/e/e9.jpg", at: day(1, 21), durationH: 3, city: "En ligne", country: "", place: "Diffusion sur YouTube", online: true, tiers: [], seats: 5000, taken: 1840, organizer: "Paroisse Saint-Joseph de Médina",
+    { id: "e3", title: "Veillée de prière pour les familles", category: "Messes et célébrations", image: "/img/e/e9.jpg", at: day(1, 21), durationH: 3, city: "En ligne", country: "", place: "Diffusion sur YouTube", online: true, video: "https://www.youtube.com/watch?v=aqz-KE-bpKQ", tiers: [], seats: 5000, taken: 1840, organizer: "Paroisse Saint-Joseph de Médina",
       description: "Trois heures de prière confiées aux familles, aux couples et à ceux qui espèrent en fonder une. Vous pouvez déposer vos intentions avant la veillée.",
       program: ["21h00 — Chapelet et louange", "22h00 — Intentions des membres", "23h00 — Parole et bénédiction"], goingIds: ["esther", "marthe", "ruth", "grace"] },
-    { id: "e4", title: "Conférence « Foi et vie professionnelle »", category: "Conférence", image: "/img/e/e4.jpg", at: day(6, 9), durationH: 8, city: "Paris", country: "France", place: "Espace Charenton, Paris 12e", tiers: [tk("Standard", 10000, 13000, 300, 190, "Accès à toute la journée"), tk("Avec déjeuner", 15000, 18000, 80, 35, "Journée et déjeuner sur place"), tk("VIP", 25000, 30000, 20, 8, "Premier rang et déjeuner avec les intervenants")], organizer: "Diaspora Chrétienne de France",
+    { id: "e4", title: "Conférence « Foi et vie professionnelle »", category: "Conférences et enseignements", image: "/img/e/e4.jpg", at: day(6, 9), durationH: 8, city: "Paris", country: "France", place: "Espace Charenton, Paris 12e", tiers: [tk("Standard", 10000, 13000, 300, 190, "Accès à toute la journée"), tk("Avec déjeuner", 15000, 18000, 80, 35, "Journée et déjeuner sur place"), tk("VIP", 25000, 30000, 20, 8, "Premier rang et déjeuner avec les intervenants")], organizer: "Diaspora Chrétienne de France",
       description: "Une journée avec des entrepreneurs, médecins et enseignants chrétiens de la diaspora. Comment tenir sa foi au travail sans s'en cacher ni l'imposer.",
       program: ["09h00 — Louange d'ouverture", "10h00 — Table ronde : intégrité et carrière", "14h00 — Ateliers par métier", "16h30 — Prière d'envoi"], goingIds: ["priscille", "deborah", "mathieu"] },
-    { id: "e5", title: "Retraite des fiancés", category: "Retraite", image: "/img/e/e11.jpg", at: day(12, 8), durationH: 48, city: "Saly", country: "Sénégal", place: "Centre spirituel Keur Moussa", tiers: [tk("Chambre partagée", 25000, 25000, 28, 24, "Deux nuits et repas compris"), tk("Chambre individuelle", 40000, 40000, 12, 7, "Deux nuits et repas compris")], organizer: "Pastorale familiale de Dakar",
+    { id: "e5", title: "Retraite des fiancés", category: "Retraites spirituelles", image: "/img/e/e11.jpg", at: day(12, 8), durationH: 48, city: "Saly", country: "Sénégal", place: "Centre spirituel Keur Moussa", tiers: [tk("Chambre partagée", 25000, 25000, 28, 24, "Deux nuits et repas compris"), tk("Chambre individuelle", 40000, 40000, 12, 7, "Deux nuits et repas compris")], organizer: "Pastorale familiale de Dakar",
       description: "Deux jours pour les couples qui se préparent au mariage : dialogue, gestion du budget, belle-famille, prière à deux. Hébergement et repas compris.",
       program: ["Samedi — Se connaître, se parler", "Samedi soir — Veillée des fiancés", "Dimanche — Construire un projet de vie", "Dimanche 15h — Messe d'envoi"], goingIds: ["josue"] },
-    { id: "e6", title: "Concert gospel de fin d'année", category: "Louange", image: "/img/e/e8.jpg", at: tonight, presaleEnd: now - H, alwaysDoor: true, durationH: 3, city: "Kinshasa", country: "RD Congo", place: "Salle Showbuzz, Gombe", tiers: [tk("Standard", 5000, 7000, 1100, 830, "Placement libre"), tk("VIP", 12000, 15000, 300, 230, "Places assises numérotées"), tk("Carré Or", 20000, 25000, 100, 40, "Premiers rangs et rencontre avec les artistes")], organizer: "Gospel Kin",
+    { id: "e6", title: "Concert gospel de fin d'année", category: "Concerts et chants religieux", image: "/img/e/e8.jpg", at: tonight, presaleEnd: now - H, alwaysDoor: true, durationH: 3, city: "Kinshasa", country: "RD Congo", place: "Salle Showbuzz, Gombe", tiers: [tk("Standard", 5000, 7000, 1100, 830, "Placement libre"), tk("VIP", 12000, 15000, 300, 230, "Places assises numérotées"), tk("Carré Or", 20000, 25000, 100, 40, "Premiers rangs et rencontre avec les artistes")], organizer: "Gospel Kin",
       description: "Les grandes voix du gospel kinois réunies pour une soirée. Une partie des recettes finance la scolarité d'enfants de Kimbanseke.",
       program: ["Ouverture des portes une heure avant", "Première partie : chorales des jeunes", "Concert", "Final commun"], goingIds: ["ruth", "aimee"] },
-    { id: "e7", title: "Camp des jeunes : « Lève-toi »", category: "Jeunesse", image: "/img/e/e6.jpg", at: day(15, 8), durationH: 72, city: "Kpalimé", country: "Togo", place: "Centre d'accueil du Mont Kloto", tiers: [tk("Sans transport", 15000, 18000, 120, 90, "Hébergement et repas"), tk("Avec transport", 20000, 23000, 80, 58, "Hébergement, repas et car depuis Lomé")], organizer: "Assemblée Béthel de Lomé", organizerId: "pasteur",
+    { id: "e7", title: "Camp des jeunes : « Lève-toi »", category: "Rencontres et rassemblements chrétiens", image: "/img/e/e6.jpg", at: day(15, 8), durationH: 72, city: "Kpalimé", country: "Togo", place: "Centre d'accueil du Mont Kloto", tiers: [tk("Sans transport", 15000, 18000, 120, 90, "Hébergement et repas"), tk("Avec transport", 20000, 23000, 80, 58, "Hébergement, repas et car depuis Lomé")], organizer: "Assemblée Béthel de Lomé", organizerId: "pasteur",
       description: "Trois jours de camp pour les 18-35 ans : enseignements, randonnée, sport et feu de camp. Transport depuis Lomé organisé.",
       program: ["Jour 1 — Installation et veillée", "Jour 2 — Enseignements et randonnée", "Jour 3 — Culte de clôture"], goingIds: ["grace", "pasteur"] },
-    { id: "e8", title: "Maraude solidaire de Noël", category: "Solidarité", image: "/img/e/e15.jpg", at: day(3, 17), durationH: 4, city: "Bruxelles", country: "Belgique", place: "Départ gare du Midi", tiers: [], seats: 60, taken: 44, organizer: "La Nouvelle Jérusalem",
+    { id: "e8", title: "Maraude solidaire de Noël", category: "Actions caritatives et bénévolat", image: "/img/e/e15.jpg", at: day(3, 17), durationH: 4, city: "Bruxelles", country: "Belgique", place: "Départ gare du Midi", tiers: [], seats: 60, taken: 44, organizer: "La Nouvelle Jérusalem",
       description: "Distribution de repas chauds et de couvertures. Venez avec un thermos et des gants. Les dons de vêtements sont acceptés sur place.",
       program: ["17h00 — Préparation des repas", "18h30 — Départ des équipes", "21h00 — Retour et prière"], goingIds: ["sarah", "daniel"] },
-    { id: "e9", title: "Brunch des célibataires chrétiens", category: "Célibataires", image: "/img/e/e18.jpg", at: day(7, 11), durationH: 3, city: "Montréal", country: "Canada", place: "Café Parvis, centre-ville", tiers: [tk("Standard", 8000, 10000, 50, 50, "Brunch compris")], organizer: "CoeurUni Montréal",
+    { id: "e9", title: "Brunch des célibataires chrétiens", category: "Rencontres et rassemblements chrétiens", image: "/img/e/e18.jpg", at: day(7, 11), durationH: 3, city: "Montréal", country: "Canada", place: "Café Parvis, centre-ville", tiers: [tk("Standard", 8000, 10000, 50, 50, "Brunch compris")], organizer: "CoeurUni Montréal",
       description: "Un brunch en petit comité pour faire connaissance sans pression. Places limitées pour garder de vraies conversations.",
       program: ["11h00 — Accueil", "11h30 — Brunch et jeux de présentation", "13h00 — Mot de fin et prière"], goingIds: ["elisabeth", "caleb"] },
-    { id: "e10", title: "Culte d'action de grâce inter-églises", category: "Louange", image: "/img/e/e20.jpg", at: day(5, 10), durationH: 3, city: "Douala", country: "Cameroun", place: "Stade de la Réunification", tiers: [], seats: 3000, taken: 1250, organizer: "Conseil des Églises de Douala",
+    { id: "e10", title: "Culte d'action de grâce inter-églises", category: "Messes et célébrations", image: "/img/e/e20.jpg", at: day(5, 10), durationH: 3, city: "Douala", country: "Cameroun", place: "Stade de la Réunification", tiers: [], seats: 3000, taken: 1250, organizer: "Conseil des Églises de Douala",
       description: "Catholiques, protestants et évangéliques rendent grâce ensemble pour l'année écoulée.",
       program: ["10h00 — Procession d'entrée", "10h30 — Louange et parole", "12h30 — Offrande pour les orphelinats"], goingIds: ["samuel"] },
+    { id: "e11", title: "Pèlerinage marial de Popenguine", category: "Pèlerinages", image: "/img/s/image_de_fond_communaute.jpg", at: day(20, 6), durationH: 36, city: "Popenguine", country: "Sénégal", place: "Sanctuaire Notre-Dame de la Délivrande", tiers: [tk("Marche et hébergement", 7500, 9000, 200, 86, "Car au retour, nuit sur place et repas"), tk("Car aller-retour", 5000, 6000, 150, 61, "Départ de Dakar, sans la marche")], organizer: "Paroisse Saint-Joseph de Médina",
+      description: "Deux jours de marche, de prière et de veillée vers le sanctuaire. Chacun avance à son rythme, des équipes accompagnent les marcheurs tout au long de la route.",
+      program: ["Samedi 06h00 — Départ de Dakar", "Samedi soir — Veillée mariale", "Dimanche 10h00 — Messe au sanctuaire", "Dimanche 15h00 — Retour en car"], goingIds: ["marthe", "jeanne", "esther"] },
   ];
   return raw.map((e) => {
     const sum = (k: "seats" | "taken") => e.tiers.reduce((n, t) => n + t[k], 0);
@@ -355,16 +391,24 @@ export const VIDEOS: Video[] = [
 // ---------- Offres (réglables depuis l'admin en production) ----------
 
 export const PREMIUM_PLANS = [
-  { id: "m1", label: "1 mois", months: 1, price: 3000, note: "" },
-  { id: "m3", label: "3 mois", months: 3, price: 7500, note: "2 500 FCFA par mois" },
-  { id: "m12", label: "12 mois", months: 12, price: 24000, note: "2 000 FCFA par mois" },
+  { id: "m1", label: "1 mois", months: 1, price: 5000, note: "" },
+  { id: "m3", label: "3 mois", months: 3, price: 12000, note: "4 000 FCFA par mois" },
+  { id: "m12", label: "12 mois", months: 12, price: 42000, note: "3 500 FCFA par mois" },
 ];
-export const BOOSTS = [
-  { days: 1, price: 500 },
-  { days: 3, price: 1200 },
-  { days: 7, price: 2500 },
-  { days: 10, price: 3000 },
-];
+
+/**
+ * Mises en avant payantes. Un seul système pour tout ce qui peut être mis en avant : chaque contenu a son nom,
+ * ses durées et ses prix. Ajouter un contenu (une boutique, un groupe…) = ajouter une entrée ici.
+ * Prix réglables depuis l'admin en production.
+ */
+export type PromoPlan = { days: number; price: number };
+export const PROMOTIONS = {
+  profil: { name: "Boost de profil", plans: [{ days: 1, price: 1000 }, { days: 3, price: 2500 }, { days: 7, price: 5000 }, { days: 15, price: 9000 }] },
+  priere: { name: "Intention mise en avant", plans: [{ days: 1, price: 500 }, { days: 3, price: 1200 }, { days: 7, price: 2500 }] },
+  evenement: { name: "Événement à la une", plans: [{ days: 1, price: 1000 }, { days: 3, price: 2500 }, { days: 7, price: 5000 }] },
+} satisfies Record<string, { name: string; plans: PromoPlan[] }>;
+export type PromoTarget = keyof typeof PROMOTIONS;
+export const BOOSTS: PromoPlan[] = PROMOTIONS.profil.plans;
 export const FREE_LIKES_PER_DAY = 10;
 /** CoeurUni Pro, l'offre des organisateurs (églises, associations, collectifs). Prix réglables depuis l'admin. */
 export const PRO_PLANS = [
@@ -377,12 +421,10 @@ export const FREE_EVENTS_PER_MONTH = 2;
 export const PRO_FEATURE_DISCOUNT = 0.3;
 /** Frais de service payés par l'acheteur sur chaque billet payant. Réglables depuis l'admin. */
 export const SERVICE_FEE = { rate: 0.05, min: 100 };
-/** Mise à la une d'un événement par son organisateur. Prix réglables depuis l'admin. */
-export const FEATURE_PLANS = [
-  { days: 1, price: 1000 },
-  { days: 3, price: 2500 },
-  { days: 7, price: 5000 },
-];
+/** Mise à la une d'un événement par son organisateur. */
+export const FEATURE_PLANS: PromoPlan[] = PROMOTIONS.evenement.plans;
+/** Messages vocaux de la messagerie : durée d'un message et nombre par jour, selon l'offre. Réglables depuis l'admin. */
+export const VOICE_LIMITS = { free: { maxSec: 60, perDay: 5 }, premium: { maxSec: 180, perDay: 50 } };
 /** Audios de démonstration, par identifiant de publication ou de prière. */
 export const SEED_AUDIO: Record<string, string> = { p3: "/audio/enseignement-attente.m4a", pr2: "/audio/priere-entreprise.m4a" };
 export const PRAYER_QUOTA = { ecrit: 3, audio: 2 };

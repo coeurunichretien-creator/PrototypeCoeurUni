@@ -5,10 +5,11 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import { MemberMenu } from "@/components/shared";
-import { AvatarArt, Btn, Certified, Empty, Missing, Sheet } from "@/components/ui";
+import { AvatarArt, Btn, Certified, Empty, Missing, Portrait, Sheet } from "@/components/ui";
 import { COMMUNITY_ONLY, FREE_LIKES_PER_DAY, byId, confessionOf, fem } from "@/lib/data";
 import { likesLeft, useStore } from "@/lib/store";
 import { commonPoints } from "@/lib/match";
+import { cx } from "@/lib/utils";
 
 export default function Membre() {
   const { id } = useParams<{ id: string }>();
@@ -38,8 +39,12 @@ export default function Membre() {
 
   return (
     <div className="min-h-full bg-white">
-      <div className="relative h-[460px] bg-brand-900">
-        {m.photo ? (
+      <div className={cx("relative bg-brand-900", m.cover ? "h-[340px]" : "h-[460px]")}>
+        {m.cover ? (
+          // Avec une photo de couverture, elle occupe la bannière et le visage passe en médaillon.
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={m.cover} alt="" className="h-full w-full object-cover" />
+        ) : m.photo ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={m.photo} alt={`Photo de ${m.firstName}`} className="h-full w-full object-cover" />
         ) : <AvatarArt n={m.avatar ?? 1} className="h-full w-full" />}
@@ -49,6 +54,7 @@ export default function Membre() {
           <button aria-label="Signaler ou bloquer" onClick={() => setMenu(true)} className="grid h-10 w-10 place-items-center rounded-full bg-white/20 text-white backdrop-blur"><DotsThree size={24} weight="bold" /></button>
         </div>
         <div className="absolute inset-x-5 bottom-9 text-white">
+          {m.cover && <Portrait who={m} size={92} className="mb-3 ring-[3px] ring-white" />}
           <h1 className="font-display text-[32px] font-semibold leading-none"><span className="align-middle">{m.firstName}, {m.age}</span>{m.certified && <Certified size={25} className="ml-1.5 align-middle !text-white" />}</h1>
           <p className="mt-2 flex items-center gap-1.5 text-[15px] text-white/85"><MapPin size={16} weight="fill" />{m.city}, {m.country}</p>
           <p className="mt-1 flex items-center gap-1.5 text-[15px] text-white/85"><Suitcase size={16} weight="fill" />{m.job}</p>

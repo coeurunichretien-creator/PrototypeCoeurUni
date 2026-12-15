@@ -1,8 +1,8 @@
 "use client";
 
-import { Camera, Check } from "@phosphor-icons/react";
+import { Camera, Check, ImageSquare, Trash } from "@phosphor-icons/react";
 import { useRef } from "react";
-import { useStore } from "@/lib/store";
+import { MOTIVATIONS, MotivationId } from "@/lib/data";
 import { cx } from "@/lib/utils";
 import { AVATAR_COUNT, AvatarArt, Chip } from "./ui";
 import { loadImage } from "@/lib/limits";
@@ -10,7 +10,6 @@ import { loadImage } from "@/lib/limits";
 /** Photo réelle ou avatar illustré : les deux sont acceptés, même pour un compte certifié. */
 export function PhotoPicker({ photo, avatar, onChange }: { photo?: string; avatar?: number; onChange: (v: { photo?: string; avatar?: number }) => void }) {
   const file = useRef<HTMLInputElement>(null);
-  const say = useStore((s) => s.say);
   return (
     <div>
       <button type="button" onClick={() => file.current?.click()} className={cx("relative mx-auto block h-44 w-36 overflow-hidden rounded-[28px] border-2 transition active:scale-95", photo ? "border-brand-500" : "border-dashed border-brand-300 bg-brand-50")}>
@@ -65,6 +64,51 @@ export function Choice({ options, value, onChange }: { options: string[]; value:
           <span className={cx("grid h-5 w-5 shrink-0 place-items-center rounded-full border-2", value === o ? "border-brand-500" : "border-line")}>{value === o && <span className="h-2.5 w-2.5 rounded-full bg-brand-500" />}</span>
         </button>
       ))}
+    </div>
+  );
+}
+
+/** Photo de couverture, facultative : la bannière en haut du profil. */
+export function CoverPicker({ cover, onChange }: { cover?: string; onChange: (v: { cover?: string }) => void }) {
+  const file = useRef<HTMLInputElement>(null);
+  return (
+    <div>
+      <div className="relative">
+        <button type="button" onClick={() => file.current?.click()} aria-label={cover ? "Changer la photo de couverture" : "Ajouter une photo de couverture"} className={cx("relative block h-[124px] w-full overflow-hidden rounded-[22px] transition active:scale-[0.99]", !cover && "border-2 border-dashed border-brand-300 bg-brand-50")}>
+          {cover ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={cover} alt="Votre photo de couverture" className="h-full w-full object-cover" />
+          ) : (
+            <span className="flex h-full flex-col items-center justify-center gap-1.5 text-brand-600"><ImageSquare size={28} weight="duotone" /><span className="text-[14px] font-semibold">Ajouter une photo de couverture</span><span className="text-[12.5px] text-muted">Un paysage, votre église, un moment qui vous ressemble</span></span>
+          )}
+          {cover && <span className="absolute bottom-2 right-2 grid h-9 w-9 place-items-center rounded-full bg-white text-brand-600 shadow-soft"><Camera size={18} /></span>}
+        </button>
+        {cover && <button type="button" aria-label="Retirer la photo de couverture" onClick={() => onChange({ cover: undefined })} className="absolute left-2 top-2 grid h-9 w-9 place-items-center rounded-full bg-black/55 text-white"><Trash size={17} /></button>}
+      </div>
+      <input ref={file} type="file" accept="image/*" hidden onChange={async (e) => {
+        const f = e.target.files?.[0];
+        e.target.value = "";
+        if (!f) return;
+        const src = await loadImage(f, "cover");
+        if (src) onChange({ cover: src });
+      }} />
+    </div>
+  );
+}
+
+/** Raisons de rejoindre CoeurUni : plusieurs choix possibles. */
+export function MotivationPicker({ value, onChange }: { value: MotivationId[]; onChange: (v: MotivationId[]) => void }) {
+  return (
+    <div className="space-y-2.5">
+      {MOTIVATIONS.map((m) => {
+        const on = value.includes(m.id);
+        return (
+          <button key={m.id} type="button" role="checkbox" aria-checked={on} onClick={() => onChange(on ? value.filter((x) => x !== m.id) : [...value, m.id])} className={cx("flex w-full items-center gap-3 rounded-2xl border-2 px-4 py-3.5 text-left transition active:scale-[0.99]", on ? "border-brand-500 bg-brand-50" : "border-line")}>
+            <span className={cx("grid h-6 w-6 shrink-0 place-items-center rounded-lg border-2", on ? "border-brand-500 bg-brand-500 text-white" : "border-line")}>{on && <Check size={15} weight="bold" />}</span>
+            <span className={cx("text-[15.5px] font-medium leading-snug", on && "text-brand-800")}>{m.label}</span>
+          </button>
+        );
+      })}
     </div>
   );
 }

@@ -1,13 +1,13 @@
 "use client";
 
-import { ArrowCounterClockwise, Crown, Heart, Info, Lightning, Lock, MapPin, SlidersHorizontal, Sparkle, X } from "@phosphor-icons/react";
+import { ArrowCounterClockwise, Crown, Heart, HeartStraight, Info, Lightning, Lock, MapPin, SlidersHorizontal, Sparkle, SquaresFour, X } from "@phosphor-icons/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState } from "react";
 import { MultiChips } from "@/components/profile";
 import { AvatarArt, Btn, Certified, Empty, IconBtn, Pick, Sheet, Toggle } from "@/components/ui";
 import { CONFESSIONS, COUNTRIES, FREE_LIKES_PER_DAY, INTENTS, Member, PRACTICES, confessionOf } from "@/lib/data";
-import { DEFAULT_FILTERS, Filters, Me, isBoosted, isPremium, likesLeft, pool, useStore } from "@/lib/store";
+import { DEFAULT_FILTERS, Filters, Me, isBoosted, isPremium, likesLeft, pool, useStore, wantsDating } from "@/lib/store";
 import { applyFilters, commonPoints } from "@/lib/match";
 import { cx } from "@/lib/utils";
 
@@ -90,7 +90,25 @@ function FilterSheet({ open, onClose }: { open: boolean; onClose: () => void }) 
   );
 }
 
+/** Venu pour la communauté, la prière ou la foi : l'espace Rencontres reste fermé tant que le membre ne l'active pas. */
+function DatingOff() {
+  return (
+    <div className="flex h-full flex-col">
+      <header className="flex h-14 shrink-0 items-center px-4"><h1 className="font-display text-[24px] font-semibold">Rencontres</h1></header>
+      <div className="mx-3 mb-3 grid flex-1 place-items-center rounded-[30px] bg-white shadow-soft">
+        <Empty icon={<HeartStraight size={30} weight="duotone" />} title="Les rencontres sont désactivées" text="Vous avez rejoint CoeurUni pour la communauté, la prière ou la foi : votre profil n'est pas proposé en rencontre et personne ne peut vous liker. Si un jour vous souhaitez rencontrer quelqu'un en vue du mariage, activez cet espace depuis votre profil."
+          action={<div className="flex flex-col gap-2"><Btn href="/moi/modifier" size="md">Activer les rencontres</Btn><Btn href="/communaute" size="md" tone="soft">Aller à la communauté</Btn></div>} />
+      </div>
+    </div>
+  );
+}
+
 export default function Rencontres() {
+  const dating = useStore((s) => wantsDating(s.me));
+  return dating ? <Deck /> : <DatingOff />;
+}
+
+function Deck() {
   const router = useRouter();
   const s = useStore();
   const me = s.me!;
@@ -130,6 +148,7 @@ export default function Rencontres() {
         <Link href="/rencontres/likes" className="relative mr-1 flex h-10 items-center gap-1.5 rounded-full bg-white px-3.5 text-[14px] font-semibold text-brand-700 shadow-soft transition active:scale-95">
           <Heart size={18} weight="fill" className="text-brand-500" />{s.likedMe.length} {s.likedMe.length > 1 ? "likes" : "like"}
         </Link>
+        <IconBtn href="/rencontres/decouvrir" label="Découvrir plusieurs profils" className="mr-1 bg-white shadow-soft"><SquaresFour size={20} />{!premium && <span className="absolute -right-0.5 -top-0.5 grid h-[18px] w-[18px] place-items-center rounded-full bg-gold-400 text-brand-900"><Crown size={11} weight="fill" /></span>}</IconBtn>
         <IconBtn label="Filtres" onClick={() => setFilters(true)} className="bg-white shadow-soft"><SlidersHorizontal size={20} />{active > 0 && <span className="absolute -right-0.5 -top-0.5 grid h-[18px] w-[18px] place-items-center rounded-full bg-brand-500 text-[11px] font-bold text-white">{active}</span>}</IconBtn>
       </header>
 

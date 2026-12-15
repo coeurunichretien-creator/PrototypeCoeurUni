@@ -4,7 +4,7 @@ import { Bell, BookOpenText, CaretRight, Cross, HandsPraying, Newspaper, ImageSq
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
-import { PostCard, PrayerCard, PrayerPremiumHint, VideoThumb } from "@/components/shared";
+import { PostCard, PrayerCard, PrayerPremiumHint, VideoThumb, byFeaturedPrayer } from "@/components/shared";
 import { Btn, IconBtn, Portrait, Segmented, Wordmark, useWho } from "@/components/ui";
 import { FICHES, FICHE_LABEL, FicheType, QUIZZES, VIDEOS, todayThought } from "@/lib/data";
 import { isFeatured, priceLabel } from "@/lib/events";
@@ -180,7 +180,7 @@ function Prieres() {
         <Btn href="/prieres/nouvelle" full size="md" className="mt-3">Déposer une intention</Btn>
         {none && !premium && <PrayerPremiumHint className="mt-2.5" />}
       </div>
-      {prayers.map((p) => <PrayerCard key={p.id} prayer={p} />)}
+      {[...prayers].sort(byFeaturedPrayer).map((p) => <PrayerCard key={p.id} prayer={p} />)}
     </div>
   );
 }

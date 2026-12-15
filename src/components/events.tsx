@@ -19,6 +19,7 @@ export function DateBlock({ at, tone = "white" }: { at: number; tone?: "white" |
 }
 
 export function seatsLabel(e: CEvent): { text: string; warn: boolean; full: boolean } {
+  if (e.open) return { text: "Entrée libre, sans inscription", warn: false, full: false };
   const left = e.seats - e.taken;
   if (left <= 0) return { text: "Complet", warn: true, full: true };
   if (left <= 25) return { text: left === 1 ? "Plus qu'une place" : `Plus que ${left} places`, warn: true, full: false };

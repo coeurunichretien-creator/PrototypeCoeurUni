@@ -1,12 +1,12 @@
 "use client";
 
-import { ArrowBendUpLeft, ChatCircle, CheckCircle, Crown, DotsThree, Flag, HandsPraying, Lock, PaperPlaneRight, Play, Prohibit, ShareFat, Smiley, Trash } from "@phosphor-icons/react";
+import { ArrowBendUpLeft, ChatCircle, CheckCircle, Crown, DotsThree, Flag, HandHeart, HandsPraying, Lock, MegaphoneSimple, PaperPlaneRight, Play, Prohibit, ShareFat, Smiley, Trash } from "@phosphor-icons/react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { Comment, PRAYER_QUOTA_PREMIUM, Post, Prayer, REACTIONS, SEED_AUDIO } from "@/lib/data";
+import { Comment, PRAYER_QUOTA_PREMIUM, PROMOTIONS, Post, Prayer, REACTIONS, SEED_AUDIO } from "@/lib/data";
 import { useStore } from "@/lib/store";
 import { ago, cx, fcfa } from "@/lib/utils";
-import { AudioPlayer, Btn, Certified, Field, IconBtn, Portrait, Row, Sheet, useWho } from "./ui";
+import { Area, AudioPlayer, Btn, Certified, Field, IconBtn, Portrait, Row, Sheet, useWho } from "./ui";
 import { TEXT } from "@/lib/limits";
 
 /* ---------- Paiement simulé (Mobile Money et carte) ---------- */
@@ -323,35 +323,84 @@ export function PostCard({ post, full }: { post: Post; full?: boolean }) {
 
 export function PrayerCard({ prayer }: { prayer: Prayer }) {
   const who = useWho(prayer.authorId);
-  const support = useStore((s) => s.support);
+  const { support, thankPrayer, featurePrayer, say } = useStore.getState();
   const blocked = useStore((s) => s.blocked.includes(prayer.authorId) || s.hidden.includes(prayer.id));
   const [comments, setComments] = useState(false);
   const [report, setReport] = useState(false);
+  const [thank, setThank] = useState(false);
+  const [note, setNote] = useState("");
+  const [promote, setPromote] = useState(false);
+  const [days, setDays] = useState<number>(PROMOTIONS.priere.plans[1].days);
+  const [pay, setPay] = useState(false);
   if (!who || blocked) return null;
+  const mine = prayer.authorId === "me";
+  const featured = isPrayerFeatured(prayer);
+  const plan = PROMOTIONS.priere.plans.find((p) => p.days === days) ?? PROMOTIONS.priere.plans[0];
+  const until = featured ? new Date(prayer.featuredUntil!).toLocaleDateString("fr-FR", { day: "numeric", month: "long" }) : "";
   return (
-    <article className="rounded-[22px] bg-white p-4 shadow-soft">
+    <article className={cx("rounded-[22px] bg-white p-4 shadow-soft", featured && "ring-2 ring-brand-200")}>
+      {featured && <div className="mb-3 flex"><span className="inline-flex items-center gap-1 rounded-full bg-brand-600 px-2.5 py-1 text-[12px] font-semibold text-white"><MegaphoneSimple size={13} weight="fill" />Mise en avant{mine && `, jusqu'au ${until}`}</span></div>}
       <div className="flex items-center gap-3">
         <Portrait who={who} size={40} />
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-1 text-[15px] font-semibold">{prayer.authorId === "me" ? "Votre intention" : who.name}{who.certified && <Certified size={15} />}</div>
+          <div className="flex items-center gap-1 text-[15px] font-semibold">{mine ? "Votre intention" : who.name}{who.certified && <Certified size={15} />}</div>
           <div className="text-[13px] text-muted">{ago(prayer.at)}</div>
         </div>
-        {prayer.authorId !== "me" && <IconBtn label="Signaler" onClick={() => setReport(true)} className="-mr-2 text-faint"><Flag size={18} /></IconBtn>}
+        {!mine && <IconBtn label="Signaler" onClick={() => setReport(true)} className="-mr-2 text-faint"><Flag size={18} /></IconBtn>}
       </div>
       <p className="mt-3 font-verse text-[19px] leading-snug text-ink">{prayer.text}</p>
       {prayer.kind === "audio" && prayer.audioSec && <div className="mt-3"><AudioPlayer sec={prayer.audioSec} src={prayer.audio ?? SEED_AUDIO[prayer.id]} /></div>}
+      {prayer.thanks && (
+        <div className="mt-3 rounded-2xl bg-ok-50 px-4 py-3">
+          <p className="flex items-center gap-1.5 text-[13px] font-semibold text-ok"><HandHeart size={16} weight="fill" />{mine ? "Votre remerciement" : `${who.firstName} vous remercie`}<span className="ml-auto font-normal text-ink/60">{ago(prayer.thanks.at)}</span></p>
+          <p className="mt-1 text-[15px] leading-snug text-ink">{prayer.thanks.text}</p>
+        </div>
+      )}
       <div className="mt-4 flex items-center gap-2">
-        {prayer.authorId !== "me" && <button onClick={() => support(prayer.id)} aria-pressed={!!prayer.supported} className={cx("flex h-11 items-center gap-2 rounded-full px-4 text-[14.5px] font-semibold transition active:scale-95", prayer.supported ? "bg-brand-500 text-white" : "bg-brand-50 text-brand-700")}>
+        {!mine && <button onClick={() => support(prayer.id)} aria-pressed={!!prayer.supported} className={cx("flex h-11 items-center gap-2 rounded-full px-4 text-[14.5px] font-semibold transition active:scale-95", prayer.supported ? "bg-brand-500 text-white" : "bg-brand-50 text-brand-700")}>
           <HandsPraying size={19} weight={prayer.supported ? "fill" : "regular"} />{prayer.supported ? "Je prie avec vous" : "Je prie pour vous"}
         </button>}
-        <button onClick={() => setComments(true)} aria-label={`Encouragements, ${prayer.comments.length}`} className="flex h-11 items-center gap-2 rounded-full px-3 text-[14.5px] font-semibold text-muted"><ChatCircle size={19} />{prayer.comments.length || (prayer.authorId === "me" ? "Encouragements" : "")}</button>
+        <button onClick={() => setComments(true)} aria-label={`Encouragements, ${prayer.comments.length}`} className="flex h-11 items-center gap-2 rounded-full px-3 text-[14.5px] font-semibold text-muted"><ChatCircle size={19} />{prayer.comments.length || (mine ? "Encouragements" : "")}</button>
         <span className="ml-auto text-[13.5px] text-muted">{prayer.supports} en prière</span>
       </div>
+      {mine && (
+        <div className="mt-3 flex gap-2 border-t border-line/70 pt-3">
+          <button onClick={() => { setNote(prayer.thanks?.text ?? ""); setThank(true); }} className="flex h-11 flex-1 items-center justify-center gap-1.5 rounded-full bg-ok-50 text-[14px] font-semibold text-ok transition active:scale-95"><HandHeart size={18} weight="fill" />{prayer.thanks ? "Modifier mon merci" : "Remercier"}</button>
+          <button onClick={() => setPromote(true)} className="flex h-11 flex-1 items-center justify-center gap-1.5 rounded-full bg-brand-50 text-[14px] font-semibold text-brand-700 transition active:scale-95"><MegaphoneSimple size={18} weight="fill" />{featured ? "Prolonger" : "Mettre en avant"}</button>
+        </div>
+      )}
       <Sheet open={comments} onClose={() => setComments(false)} title="Encouragements" tall><Comments scope="prayer" targetId={prayer.id} comments={prayer.comments} /></Sheet>
       <ReportSheet open={report} onClose={() => setReport(false)} kind="priere" targetId={prayer.id} />
+      <Sheet open={thank} onClose={() => setThank(false)} title="Remercier ceux qui ont prié">
+        <p className="text-[14.5px] leading-snug text-muted">{prayer.supports > 0 ? `${prayer.supports} ${prayer.supports > 1 ? "membres ont prié" : "membre a prié"} pour vous. ` : ""}Votre mot s'affiche sous l'intention, et ceux qui ont prié en sont prévenus.</p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {THANKS.map((t) => <button key={t} type="button" onClick={() => setNote(t)} className="rounded-full border border-brand-200 bg-white px-3.5 py-2 text-left text-[13.5px] font-medium text-brand-700 transition active:scale-95">{t}</button>)}
+        </div>
+        <Area grow wrap="mt-3" rows={3} maxLength={TEXT.comment} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Merci à vous tous, voici des nouvelles…" aria-label="Votre mot de remerciement" />
+        <Btn full className="mt-4" disabled={note.trim().length < 3} onClick={() => { thankPrayer(prayer.id, note.trim()); setThank(false); say("Votre remerciement est publié"); }}><HandHeart size={20} weight="fill" />Publier mon merci</Btn>
+      </Sheet>
+      <Sheet open={promote} onClose={() => setPromote(false)} title={featured ? "Prolonger la mise en avant" : "Mettre mon intention en avant"}>
+        <p className="text-[14.5px] leading-snug text-muted">Votre intention passe en tête des intentions de prière, avec la mention « Mise en avant », pour que plus de membres la portent avec vous.</p>
+        <div className="mt-4 space-y-2" role="radiogroup" aria-label="Durée de la mise en avant">
+          {PROMOTIONS.priere.plans.map((p) => (
+            <button key={p.days} role="radio" aria-checked={p.days === plan.days} onClick={() => setDays(p.days)} className={cx("flex w-full items-center gap-3 rounded-2xl border-2 px-4 py-3 text-left transition active:scale-[0.99]", p.days === plan.days ? "border-brand-500 bg-brand-50/70" : "border-line")}>
+              <span className="flex-1 text-[15.5px] font-semibold">{p.days} {p.days > 1 ? "jours" : "jour"}</span>
+              <span className="font-display text-[16.5px] font-semibold">{fcfa(p.price)}</span>
+            </button>
+          ))}
+        </div>
+        <Btn full className="mt-4" onClick={() => { setPromote(false); setPay(true); }}><MegaphoneSimple size={20} weight="fill" />{featured ? "Prolonger" : "Mettre en avant"}, {fcfa(plan.price)}</Btn>
+      </Sheet>
+      <PaySheet open={pay} onClose={() => setPay(false)} label={`${PROMOTIONS.priere.name} ${plan.days} ${plan.days > 1 ? "jours" : "jour"}`} amount={plan.price} onPaid={() => featurePrayer(prayer.id, plan.days)} />
     </article>
   );
 }
+
+/** Vrai tant que la mise en avant payée par l'auteur est en cours. */
+export const isPrayerFeatured = (p: Prayer, now = Date.now()) => (p.featuredUntil ?? 0) > now;
+/** Intentions mises en avant d'abord, puis les plus récentes. */
+export const byFeaturedPrayer = (a: Prayer, b: Prayer) => Number(isPrayerFeatured(b)) - Number(isPrayerFeatured(a)) || b.at - a.at;
+const THANKS = ["Merci à chacun de vous pour vos prières.", "Dieu a répondu, gloire à Lui !", "Vos prières me portent, continuez avec moi."];
 
 /** Mention discrète de Premium, montrée seulement quand toutes les intentions du mois sont utilisées. */
 export function PrayerPremiumHint({ className }: { className?: string }) {

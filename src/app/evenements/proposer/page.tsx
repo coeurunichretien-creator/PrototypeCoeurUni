@@ -1,19 +1,27 @@
 "use client";
 
-import { Briefcase, CalendarX, Plus, Trash } from "@phosphor-icons/react";
+import { Briefcase, CalendarX, ImageSquare, Plus, Trash } from "@phosphor-icons/react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { MultiChips } from "@/components/profile";
+import { VideoThumb } from "@/components/shared";
 import { Area, Btn, Field, Header, Pick, Toggle } from "@/components/ui";
 import { COUNTRIES, EVENT_CATEGORIES, EventCategory, FREE_EVENTS_PER_MONTH, SERVICE_FEE } from "@/lib/data";
 import { isPro, useStore } from "@/lib/store";
-import { cx } from "@/lib/utils";
-import { TEXT } from "@/lib/limits";
+import { cx, youtubeId } from "@/lib/utils";
+import { loadImage, TEXT } from "@/lib/limits";
 
 type Tier = { name: string; presale: string; door: string; seats: string };
 
 const DURATIONS = [["1", "1 heure"], ["2", "2 heures"], ["3", "3 heures"], ["4", "4 heures"], ["8", "Une journée"], ["48", "2 jours"], ["72", "3 jours"]] as const;
-const COVERS = ["/img/e/e9.jpg", "/img/e/e1.jpg", "/img/e/e4.jpg", "/img/e/e6.jpg", "/img/e/e18.jpg", "/img/e/e20.jpg"];
+/** Trois façons de venir : sans rien faire, en s'inscrivant, ou avec un billet payant. */
+const ACCESS = [
+  { key: "libre", label: "Entrée libre", sub: "Sans inscription" },
+  { key: "inscription", label: "Sur inscription", sub: "Gratuit, places limitées" },
+  { key: "payant", label: "Payant", sub: "Billetterie" },
+] as const;
+type Access = (typeof ACCESS)[number]["key"];
+const COVERS = ["/img/e/e9.jpg", "/img/e/e1.jpg", "/img/e/e4.jpg", "/img/e/e6.jpg", "/img/e/e20.jpg"];
 
 export default function ProposerEvenement() {
   const router = useRouter();
@@ -21,7 +29,11 @@ export default function ProposerEvenement() {
   const pro = useStore(isPro);
   const left = useStore((s) => s.eventsLeft());
   const { proposeEvent, say } = useStore.getState();
-  const [f, setF] = useState({ title: "", category: "" as EventCategory | "", date: "", time: "18:00", online: false, country: me.country, city: me.city, place: "", free: true, seats: "100", duration: "3", description: "", image: COVERS[0] });
+  const [f, setF] = useState({ title: "", category: "" as EventCategory | "", date: "", time: "18:00", online: false, country: me.country, city: me.city, place: "", access: "inscription" as Access, seats: "100", duration: "3", description: "", image: COVERS[0], video: "" });
+  const [custom, setCustom] = useState("");
+  const coverFile = useRef<HTMLInputElement>(null);
+  const free = f.access !== "payant";
+  const vid = youtubeId(f.video);
   const [tiers, setTiers] = useState<Tier[]>([{ name: "Standard", presale: "", door: "", seats: "100" }]);
   const up = (p: Partial<typeof f>) => setF((x) => ({ ...x, ...p }));
   const upTier = (i: number, p: Partial<Tier>) => setTiers((l) => l.map((t, j) => (j === i ? { ...t, ...p } : t)));
@@ -31,20 +43,22 @@ export default function ProposerEvenement() {
   const nextName = ["Standard", "VIP", "Étudiant", "Couple"].find((n) => !tiers.some((t) => t.name.trim().toLowerCase() === n.toLowerCase())) ?? "";
   const at = f.date ? new Date(`${f.date}T${f.time || "18:00"}`).getTime() : 0;
   const missing = [
-    f.title.trim().length < 5 && "un nom d'au moins 5 caractères",
+    f.title.trim().length < 5 && "un titre d'au moins 5 caractères",
     !f.category && "une catégorie",
     !(at > Date.now()) && "une date et une heure à venir",
     f.place.trim().length < 3 && (f.online ? "la plateforme de diffusion" : "le lieu"),
     !f.online && !f.city && "la ville",
-    (f.free ? !(+f.seats > 0) : !tiersOk) && (f.free ? "le nombre de places" : "des billets complets (nom unique, prix, places)"),
+    f.access === "inscription" && !(+f.seats > 0) && "le nombre de places",
+    f.access === "payant" && !tiersOk && "des billets complets (nom unique, prix, places)",
+    !!f.video.trim() && !vid && "un lien YouTube valide (ou laissez le champ vide)",
     f.description.trim().length < 20 && "une description d'au moins 20 caractères",
   ].filter(Boolean) as string[];
   const valid = missing.length === 0;
   const submit = () => {
     const midnight = new Date(at);
     midnight.setHours(0, 0, 0, 0);
-    const list = f.free ? [] : tiers.map((t, i) => ({ id: `t${i}`, name: t.name.trim(), presale: +t.presale, door: +t.door || +t.presale, seats: +t.seats, taken: 0 }));
-    const id = proposeEvent({ title: f.title.trim(), category: f.category as EventCategory, image: f.image, at, durationH: +f.duration, city: f.online ? "En ligne" : f.city, country: f.online ? "" : f.country, place: f.place.trim(), online: f.online, tiers: list, presaleEnd: midnight.getTime(), seats: f.free ? +f.seats || 100 : list.reduce((n, t) => n + t.seats, 0), organizer: me.firstName, description: f.description.trim(), program: [] });
+    const list = free ? [] : tiers.map((t, i) => ({ id: `t${i}`, name: t.name.trim(), presale: +t.presale, door: +t.door || +t.presale, seats: +t.seats, taken: 0 }));
+    const id = proposeEvent({ title: f.title.trim(), category: f.category as EventCategory, image: f.image, at, durationH: +f.duration, city: f.online ? "En ligne" : f.city, country: f.online ? "" : f.country, place: f.place.trim(), online: f.online, tiers: list, presaleEnd: midnight.getTime(), open: f.access === "libre" || undefined, video: vid ? `https://www.youtube.com/watch?v=${vid}` : undefined, seats: f.access === "libre" ? 0 : free ? +f.seats || 100 : list.reduce((n, t) => n + t.seats, 0), organizer: me.firstName, description: f.description.trim(), program: [] });
     if (!id) return say("Vous avez atteint la limite d'événements de ce mois", "warn");
     say("Événement envoyé pour validation");
     router.replace(`/evenements/${id}`);
@@ -70,8 +84,8 @@ export default function ProposerEvenement() {
       <Header title="Proposer un événement" />
       <div className="flex-1 space-y-4 px-4 pb-6 pt-2">
         <p className="rounded-2xl bg-brand-50 px-4 py-3 text-[14.5px] leading-relaxed text-brand-800">{pro ? "Organisateur Pro : votre événement est relu en priorité, en moins de 2 heures." : `Chaque événement est relu par l'équipe CoeurUni avant d'être publié, en général sous 24 heures. ${left === 1 ? "Il vous reste 1 événement" : `Il vous reste ${left} événements`} à proposer ce mois-ci.`}</p>
-        <Field label="Nom de l'événement" value={f.title} onChange={(e) => up({ title: e.target.value })} placeholder="Veillée de louange des jeunes" maxLength={TEXT.eventTitle} />
-        <div><span className="mb-2 block text-[14px] font-medium">Catégorie</span><MultiChips options={EVENT_CATEGORIES} value={f.category ? [f.category] : []} onChange={(v) => up({ category: (v[v.length - 1] ?? "") as EventCategory })} /></div>
+        <div><span className="mb-2 block text-[14px] font-medium">Catégorie</span><MultiChips options={[...EVENT_CATEGORIES]} value={f.category ? [f.category] : []} onChange={(v) => up({ category: (v[v.length - 1] ?? "") as EventCategory })} /><p className="mt-2 text-[13px] leading-snug text-muted">La catégorie sert à classer l'événement. Le titre et la description sont libres.</p></div>
+        <Field label="Titre de l'événement" value={f.title} onChange={(e) => up({ title: e.target.value })} placeholder="Pèlerinage des jeunes à Popenguine" maxLength={TEXT.eventTitle} />
         <div className="grid grid-cols-[1.4fr_1fr] gap-3">
           <Field label="Date" type="date" min={new Date().toISOString().slice(0, 10)} value={f.date} onChange={(e) => up({ date: e.target.value })} />
           <Field label="Heure" type="time" value={f.time} onChange={(e) => up({ time: e.target.value })} />
@@ -85,8 +99,20 @@ export default function ProposerEvenement() {
           </div>
         )}
         <Field label={f.online ? "Plateforme de diffusion" : "Lieu"} maxLength={TEXT.eventPlace} value={f.place} onChange={(e) => up({ place: e.target.value })} placeholder={f.online ? "YouTube, Zoom…" : "Paroisse, salle, adresse"} />
-        <div className="flex items-center justify-between rounded-2xl border border-line px-4 py-3"><span className="text-[15.5px] font-medium">Entrée gratuite</span><Toggle label="Entrée gratuite" on={f.free} onChange={(free) => up({ free })} /></div>
-        {f.free ? (
+        <div>
+          <span className="mb-2 block text-[14px] font-medium">Participation</span>
+          <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Participation">
+            {ACCESS.map((a) => (
+              <button key={a.key} type="button" role="radio" aria-checked={f.access === a.key} onClick={() => up({ access: a.key })} className={cx("rounded-2xl border-2 px-2 py-3 text-center transition active:scale-[0.97]", f.access === a.key ? "border-brand-500 bg-brand-50" : "border-line")}>
+                <span className={cx("block text-[14.5px] font-semibold leading-tight", f.access === a.key && "text-brand-800")}>{a.label}</span>
+                <span className="mt-1 block text-[12px] leading-tight text-muted">{a.sub}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+        {f.access === "libre" ? (
+          <p className="rounded-2xl bg-mist px-4 py-3 text-[14px] leading-snug text-muted">Chacun vient librement, sans billet ni inscription. Les membres peuvent garder l'événement dans leur agenda.</p>
+        ) : f.access === "inscription" ? (
           <Field label="Nombre de places" inputMode="numeric" value={f.seats} onChange={(e) => up({ seats: num(e.target.value) })} />
         ) : (
           <div>
@@ -112,13 +138,30 @@ export default function ProposerEvenement() {
         )}
         <Area grow label="Description" rows={4} maxLength={TEXT.eventAbout} value={f.description} onChange={(e) => up({ description: e.target.value })} placeholder="À qui s'adresse l'événement, ce qui s'y passera, ce qu'il faut apporter…" />
         <div>
-          <span className="mb-2 block text-[14px] font-medium">Image de couverture</span>
+          <span className="mb-2 block text-[14px] font-medium">Photo de couverture</span>
+          <input ref={coverFile} type="file" accept="image/*" hidden onChange={async (e) => {
+            const file = e.target.files?.[0];
+            e.target.value = "";
+            if (!file) return;
+            const src = await loadImage(file, "cover");
+            if (src) { setCustom(src); up({ image: src }); }
+          }} />
           <div className="grid grid-cols-3 gap-2">
+            <button type="button" onClick={() => (custom && f.image !== custom ? up({ image: custom }) : coverFile.current?.click())} aria-label={custom ? "Utiliser ma photo de couverture" : "Importer ma photo de couverture"} aria-pressed={!!custom && f.image === custom} className={cx("relative aspect-[4/3] overflow-hidden rounded-2xl transition active:scale-95", custom ? f.image === custom && "ring-[3px] ring-brand-500 ring-offset-2" : "border-2 border-dashed border-brand-300 bg-brand-50")}>
+              {custom
+                // eslint-disable-next-line @next/next/no-img-element
+                ? <><img src={custom} alt="" className="h-full w-full object-cover" /><span className="absolute inset-x-0 bottom-0 bg-black/55 py-1 text-[11.5px] font-medium text-white">{f.image === custom ? "Changer" : "Ma photo"}</span></>
+                : <span className="flex h-full flex-col items-center justify-center gap-1 text-brand-600"><ImageSquare size={24} weight="duotone" /><span className="text-[12.5px] font-semibold leading-tight">Ma photo</span></span>}
+            </button>
             {COVERS.map((c) => (
               // eslint-disable-next-line @next/next/no-img-element
               <button key={c} aria-label="Choisir cette image de couverture" aria-pressed={f.image === c} onClick={() => up({ image: c })} className={cx("aspect-[4/3] overflow-hidden rounded-2xl transition active:scale-95", f.image === c && "ring-[3px] ring-brand-500 ring-offset-2")}><img src={c} alt="" className="h-full w-full object-cover" /></button>
             ))}
           </div>
+        </div>
+        <div>
+          <Field label="Lien YouTube (facultatif)" type="url" inputMode="url" value={f.video} onChange={(e) => up({ video: e.target.value })} placeholder="https://youtube.com/watch?v=…" hint="Une vidéo de présentation ou la diffusion en direct." error={f.video.trim() && !vid ? "Ce lien n'est pas un lien YouTube." : undefined} />
+          {vid && <VideoThumb id={vid} className="mt-3 rounded-2xl" />}
         </div>
         <p className="rounded-2xl bg-mist p-3.5 text-[14px] leading-snug text-muted">La publication est gratuite. Sur les billets payants, l'acheteur règle des frais de service de {Math.round(SERVICE_FEE.rate * 100)} % en plus du prix que vous fixez. Une fois l'événement validé, vous pourrez le mettre à la une.</p>
       </div>

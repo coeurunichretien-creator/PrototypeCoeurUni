@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { ReactNode, useEffect, useRef, useState } from "react";
 import { byId } from "@/lib/data";
-import { isPremium, useStore } from "@/lib/store";
+import { isPremium, useStore, wantsDating } from "@/lib/store";
 import { cx } from "@/lib/utils";
 import { Btn, Portrait, UnionMark, Wordmark } from "./ui";
 
@@ -39,7 +39,7 @@ function TabBar() {
   const path = usePathname();
   const me = useStore((s) => s.me);
   const unread = useStore((s) => Object.values(s.unread).reduce((a, b) => a + b, 0));
-  const newLikes = useStore((s) => s.likedMe.filter((id) => !s.seenLikes.includes(id)).length);
+  const newLikes = useStore((s) => (wantsDating(s.me) ? s.likedMe.filter((id) => !s.seenLikes.includes(id)).length : 0));
   return (
     <nav className="shrink-0 border-t border-line bg-white safe-b" aria-label="Navigation principale">
       <ul className="flex px-1 pt-1.5">
@@ -187,10 +187,10 @@ function Intro() {
   return (
     <aside className="hidden w-[300px] shrink-0 self-center xl:block">
       <Wordmark />
-      <p className="mt-6 font-display text-[34px] font-semibold leading-[1.08] text-brand-900">Deux cœurs, une même foi, un chemin vers le mariage.</p>
+      <p className="mt-6 font-display text-[34px] font-semibold leading-[1.08] text-brand-900">Une même foi, une communauté, et pour certains un chemin vers le mariage.</p>
       <p className="mt-5 text-[15px] leading-relaxed text-muted">Prototype interactif de la version 1. Les membres, messages et paiements sont fictifs, et tout ce que vous faites est enregistré dans ce navigateur.</p>
       <ul className="mt-6 space-y-2.5 text-[14.5px] text-ink">
-        {["Rencontres, Matchs et messagerie", "Fil d'actualité, stories, prières", "Événements chrétiens", "Foi : pensée du jour, quiz, vidéos", "Premium, Boost, parrainage, certification"].map((t) => (
+        {["Communauté : fil, stories, amis", "Prières : intentions, soutiens, remerciements", "Foi : pensée du jour, quiz, vidéos", "Événements chrétiens et billetterie", "Rencontres, Matchs, messages écrits et vocaux", "Premium, mises en avant, parrainage, certification"].map((t) => (
           <li key={t} className="flex items-center gap-2.5"><span className="h-1.5 w-1.5 rounded-full bg-brand-500" />{t}</li>
         ))}
       </ul>

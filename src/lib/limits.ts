@@ -30,7 +30,7 @@ export const AUDIO = { post: 120, prayer: 90, bitsPerSecond: 16000 } as const;
 export const IMAGE = {
   maxFileMb: 10,
   minSide: 320,
-  side: { profile: 800, post: 1080, story: 1080, message: 960, document: 1000 },
+  side: { profile: 800, post: 1080, story: 1080, message: 960, document: 1000, cover: 1280 },
 } as const;
 
 export const duration = (sec: number) => (sec % 60 ? `${Math.floor(sec / 60)} min ${sec % 60}` : `${sec / 60} min`);

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { EventCard } from "@/components/events";
 import { Btn, Chip, Empty, IconBtn, Segmented } from "@/components/ui";
-import { EVENT_CATEGORIES } from "@/lib/data";
+import { CATEGORY_SHORT, EVENT_CATEGORIES } from "@/lib/data";
 import { byFeaturedThenDate, hasEnded } from "@/lib/events";
 import { useStore } from "@/lib/store";
 
@@ -37,7 +37,7 @@ export default function Evenements() {
             <Chip active={near} onClick={() => setNear(!near)}><MapPin size={16} weight={near ? "fill" : "regular"} />{me.country}</Chip>
             <Chip active={online} onClick={() => setOnline(!online)}><VideoCamera size={16} weight={online ? "fill" : "regular"} />En ligne</Chip>
             <span className="my-2 w-px shrink-0 bg-line" />
-            {EVENT_CATEGORIES.map((c) => <Chip key={c} active={cat === c} onClick={() => setCat(cat === c ? "" : c)}>{c}</Chip>)}
+            {EVENT_CATEGORIES.map((c) => <Chip key={c} active={cat === c} onClick={() => setCat(cat === c ? "" : c)}>{CATEGORY_SHORT[c]}</Chip>)}
           </div>
         )}
       </header>
