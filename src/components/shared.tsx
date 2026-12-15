@@ -1,4 +1,5 @@
 "use client";
+/* eslint-disable @next/next/no-img-element */
 
 import { ArrowBendUpLeft, ChatCircle, CheckCircle, Crown, DotsThree, Flag, HandHeart, HandsPraying, Lock, MegaphoneSimple, PaperPlaneRight, Play, Prohibit, ShareFat, Smiley, Trash } from "@phosphor-icons/react";
 import Link from "next/link";
@@ -249,6 +250,22 @@ export function VideoThumb({ id, className, title }: { id: string; className?: s
   );
 }
 
+/**
+ * Petit bouton d'amitié à côté d'un membre qu'on ne connaît pas encore : ajouter, annuler sa demande, ou accepter la sienne.
+ * Rien ne s'affiche pour soi-même ni pour un ami.
+ */
+export function FriendChip({ memberId, className }: { memberId: string; className?: string }) {
+  const state = useStore((s) => s.friends[memberId]);
+  const who = useWho(memberId);
+  const { sendFriend, answerFriend, removeFriend, say } = useStore.getState();
+  if (memberId === "me" || !who || state === "friend") return null;
+  // Un simple mot, sans fond ni icône : la zone cliquable reste assez grande pour le doigt.
+  const base = cx("-my-1 shrink-0 px-2 py-2 text-[14px] font-semibold transition active:opacity-60", className);
+  if (state === "sent") return <button onClick={() => { removeFriend(memberId); say("Demande annulée"); }} aria-label={`Annuler la demande d'ami envoyée à ${who.firstName}`} className={cx(base, "text-faint")}>Demande envoyée</button>;
+  if (state === "received") return <button onClick={() => { answerFriend(memberId, true); say(`${who.firstName} fait partie de vos amis`); }} aria-label={`Accepter la demande d'ami de ${who.firstName}`} className={cx(base, "text-brand-600")}>Accepter</button>;
+  return <button onClick={() => { sendFriend(memberId); say("Demande d'ami envoyée"); }} aria-label={`Ajouter ${who.firstName} en ami`} className={cx(base, "text-brand-600")}>Ajouter</button>;
+}
+
 export function PostCard({ post, full }: { post: Post; full?: boolean }) {
   const who = useWho(post.authorId);
   const { react, sharePost, deletePost, say } = useStore.getState();
@@ -273,15 +290,18 @@ export function PostCard({ post, full }: { post: Post; full?: boolean }) {
       <div className="flex items-center gap-3 px-4 pt-4">
         <Link href={profileHref}><Portrait who={who} size={44} /></Link>
         <div className="min-w-0 flex-1">
-          <Link href={profileHref} className="flex items-center gap-1 text-[15.5px] font-semibold">{post.authorId === "me" ? `${who.firstName} (vous)` : who.name}{who.certified && <Certified />}</Link>
+          <Link href={profileHref} className="flex items-center gap-1 text-[15.5px] font-semibold"><span className="truncate">{post.authorId === "me" ? `${who.firstName} (vous)` : who.name}</span>{who.certified && <Certified />}</Link>
           <div className="text-[13px] text-muted">{ago(post.at)}{post.kind === "temoignage" && <span className="ml-2 rounded-full bg-brand-50 px-2 py-0.5 font-medium text-brand-700">Témoignage</span>}</div>
         </div>
+        <FriendChip memberId={post.authorId} />
         <IconBtn label="Plus d'actions" onClick={() => setMenu(true)} className="-mr-2 text-muted"><DotsThree size={24} weight="bold" /></IconBtn>
       </div>
       {post.text && <p className={cx("whitespace-pre-line px-4 pt-3 leading-relaxed", post.kind === "temoignage" ? "font-verse text-[19px] leading-snug" : "text-[16px]")}>{post.text}</p>}
       {post.image && (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={post.image} alt="" className={cx("mt-3 max-h-[420px] w-full object-cover", !full && "px-0")} />
+        full ? <img src={post.image} alt="" className="mt-3 w-full bg-mist object-contain" />
+          // Dans le fil, toucher la photo ouvre la publication entière, avec ses commentaires.
+          : <Link href={`/publication/${post.id}`} aria-label="Ouvrir la publication et ses commentaires" className="mt-3 block"><img src={post.image} alt="" className="max-h-[420px] w-full object-cover" /></Link>
       )}
       {post.kind === "audio" && post.audioSec && <div className="px-4 pt-3"><AudioPlayer sec={post.audioSec} src={post.audio ?? SEED_AUDIO[post.id]} /></div>}
       {post.videoId && <div className="px-4 pt-3"><VideoThumb id={post.videoId} className="rounded-2xl" /></div>}

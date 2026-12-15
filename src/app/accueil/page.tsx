@@ -4,9 +4,9 @@ import { Bell, BookOpenText, CaretRight, Cross, HandsPraying, Newspaper, ImageSq
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
-import { PostCard, PrayerCard, PrayerPremiumHint, VideoThumb, byFeaturedPrayer } from "@/components/shared";
+import { FriendChip, PostCard, PrayerCard, PrayerPremiumHint, VideoThumb, byFeaturedPrayer } from "@/components/shared";
 import { Btn, IconBtn, Portrait, Segmented, Wordmark, useWho } from "@/components/ui";
-import { FICHES, FICHE_LABEL, FicheType, QUIZZES, VIDEOS, todayThought } from "@/lib/data";
+import { FICHES, FICHE_LABEL, FicheType, MEMBERS, QUIZZES, VIDEOS, confessionOf, todayThought } from "@/lib/data";
 import { isFeatured, priceLabel } from "@/lib/events";
 import { liveStories, useStore } from "@/lib/store";
 import { cx, eventDate } from "@/lib/utils";
@@ -48,6 +48,34 @@ function Stories() {
   );
 }
 
+/** Membres que l'on ne compte pas encore parmi ses amis, proposés au milieu du fil. */
+function Discover() {
+  const friends = useStore((s) => s.friends);
+  const blocked = useStore((s) => s.blocked);
+  const people = MEMBERS.filter((m) => friends[m.id] !== "friend" && !blocked.includes(m.id)).slice(0, 8);
+  if (people.length === 0) return null;
+  return (
+    <section aria-label="Membres à découvrir" className="rounded-[22px] bg-white py-4 shadow-soft">
+      <div className="flex items-center justify-between px-4">
+        <h2 className="font-display text-[17px] font-semibold">Membres à découvrir</h2>
+        <Link href="/communaute" className="text-[14px] font-semibold text-brand-600">Voir tout</Link>
+      </div>
+      <div className="no-scrollbar mt-3 flex gap-2.5 overflow-x-auto px-4">
+        {people.map((m) => (
+          <div key={m.id} className="flex w-[142px] shrink-0 flex-col items-center rounded-[18px] border border-line px-2.5 pb-3 pt-3.5 text-center">
+            <Link href={`/membre/${m.id}`} className="flex w-full flex-col items-center">
+              <Portrait who={m} size={64} />
+              <span className="mt-2 w-full truncate text-[14.5px] font-semibold">{m.firstName} {m.lastName}</span>
+              <span className="w-full truncate text-[12.5px] text-muted">{m.city}, {confessionOf(m).toLowerCase()}</span>
+            </Link>
+            <FriendChip memberId={m.id} className="mt-1" />
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 function Fil() {
   const posts = useStore((s) => s.posts);
   const me = useStore((s) => s.me);
@@ -72,6 +100,7 @@ function Fil() {
         {posts.map((p, i) => (
           <div key={p.id} className="space-y-3">
             <PostCard post={p} />
+            {i === Math.min(3, posts.length - 1) && <Discover />}
             {i === 1 && event && (
               <Link href={`/evenements/${event.id}`} className="flex items-center gap-3 rounded-[22px] bg-brand-600 p-3 text-white shadow-soft transition active:scale-[0.99]">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
