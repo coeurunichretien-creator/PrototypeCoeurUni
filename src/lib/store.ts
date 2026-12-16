@@ -28,7 +28,8 @@ export const wantsDating = (me: Pick<Me, "motivations"> | null | undefined) => !
 
 export type NotifType = "like" | "match" | "message" | "comment" | "ami" | "recompense" | "priere" | "evenement" | "compte";
 export type Notif = { id: string; type: NotifType; title: string; text: string; at: number; read: boolean; href: string; actorId?: string };
-export type MessageMedia = { image?: string; audio?: string; audioSec?: number };
+/** `story` : le message répond à une story de l'autre membre. */
+export type MessageMedia = { image?: string; audio?: string; audioSec?: number; story?: boolean };
 /** Accusé de lecture de mes messages : envoyé, remis à l'appareil du destinataire, puis lu. */
 export type MessageStatus = "sent" | "delivered" | "read";
 export type Message = { id: string; from: "me" | "them"; text: string; at: number; status?: MessageStatus } & MessageMedia;

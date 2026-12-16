@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Check, Checks, Crown, DotsThreeVertical, Flag, HeartBreak, Keyboard, UserMinus, Microphone, PaperPlaneRight, Pause, Play, ImageSquare, Smiley, Trash, UserCircle, X } from "@phosphor-icons/react";
+import { ArrowLeft, Check, Checks, CircleDashed, Crown, DotsThreeVertical, Flag, HeartBreak, ImageSquare, Keyboard, Microphone, PaperPlaneRight, Pause, Play, Smiley, Trash, UserCircle, UserMinus, X } from "@phosphor-icons/react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -247,6 +247,7 @@ export default function Chat() {
           return (
             <div key={msg.id}>
               {showDay && <div className="my-3 text-center text-[12.5px] font-medium first-letter:uppercase text-faint">{day}</div>}
+              {msg.story && <div className={cx("mt-2 mb-1 flex items-center gap-1 px-1.5 text-[12.5px] text-muted", mine ? "justify-end" : "justify-start")}><CircleDashed size={13} />{mine ? "Vous avez répondu à sa story" : "A répondu à votre story"}</div>}
               <div className={cx("flex", mine ? "justify-end" : "justify-start", tail ? "mb-2.5" : "mb-0.5")}>
                 {msg.audio ? (
                   <div className={cx("w-[88%] max-w-[330px] rounded-[22px] p-1.5", mine ? "bg-brand-500" : "bg-white shadow-soft", tail && (mine ? "rounded-br-md" : "rounded-bl-md"))}>
