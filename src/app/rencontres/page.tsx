@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowCounterClockwise, ArrowLeft, Cards, Crown, Heart, HeartStraight, Info, Lightning, MagnifyingGlass, MapPin, SlidersHorizontal, Sparkle, SquaresFour, X } from "@phosphor-icons/react";
+import { ArrowCounterClockwise, ArrowLeft, Cards, Check, Crown, Heart, HeartStraight, Info, Lightning, MagnifyingGlass, MapPin, SlidersHorizontal, Sparkle, SquaresFour, X } from "@phosphor-icons/react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useMemo, useRef, useState } from "react";
@@ -90,6 +90,60 @@ function FilterBtn({ onClick }: { onClick: () => void }) {
   return <IconBtn label="Filtres" onClick={onClick} className="bg-white shadow-soft"><SlidersHorizontal size={20} />{active > 0 && <span className="absolute -right-0.5 -top-0.5 grid h-[18px] w-[18px] place-items-center rounded-full bg-brand-500 text-[11px] font-bold text-white">{active}</span>}</IconBtn>;
 }
 
+/** Aperçu flouté de la grille : on devine des visages, sans montrer aucun profil. */
+function GridTeaser() {
+  return (
+    <div aria-hidden className="relative h-[168px] overflow-hidden rounded-[22px] bg-brand-100">
+      <div className="grid scale-110 grid-cols-4 gap-2 p-2 blur-[6px]">
+        {[3, 8, 5, 11, 2, 9, 6, 1].map((n) => <AvatarArt key={n} n={n} className="aspect-[3/4] w-full rounded-[14px]" />)}
+      </div>
+      <div className="absolute inset-0 bg-gradient-to-t from-brand-900/55 via-brand-900/10 to-transparent" />
+      <span className="absolute left-1/2 top-1/2 grid h-14 w-14 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-white text-gold-500 shadow-float"><Crown size={26} weight="fill" /></span>
+    </div>
+  );
+}
+
+/** Invitation ouverte quand un membre de l'offre gratuite touche « Découverte ». */
+function DiscoverInvite({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const perks = ["Tous les profils d'un seul regard", "Triez par proximité, affinités ou membres en ligne", "Ouvrez directement le profil qui vous parle"];
+  return (
+    <Sheet open={open} onClose={onClose} title="Choisissez qui vous découvrez">
+      <GridTeaser />
+      <p className="mt-4 text-[15.5px] leading-relaxed text-muted">Et si la bonne personne était déjà là, quelques profils plus loin ? Avec Premium, parcourez toute la communauté au lieu d'attendre le prochain profil.</p>
+      <ul className="mt-3 space-y-2">
+        {perks.map((t) => <li key={t} className="flex items-start gap-2.5 text-[15px] leading-snug text-ink"><Check size={18} weight="bold" className="mt-0.5 shrink-0 text-brand-500" />{t}</li>)}
+      </ul>
+      <Btn href="/premium" full tone="gold" className="mt-5"><Crown size={20} weight="fill" />Débloquer la Découverte</Btn>
+      <Btn full tone="ghost" className="mt-2" onClick={onClose}>Plus tard</Btn>
+    </Sheet>
+  );
+}
+
+/**
+ * Les deux vues de Rencontres, toujours visibles. « Découverte » est réservée aux abonnés :
+ * pour l'offre gratuite, elle reste affichée, grisée, et ouvre l'invitation à s'abonner.
+ */
+function ViewSwitch({ view }: { view: "match" | "grille" }) {
+  const premium = useStore(isPremium);
+  const [invite, setInvite] = useState(false);
+  const base = "flex h-10 flex-1 items-center justify-center gap-1.5 rounded-full text-[14.5px] font-semibold transition active:scale-[0.98]";
+  const on = "bg-brand-500 text-white shadow-[0_8px_18px_-8px_rgb(128_85_199/0.9)]";
+  const off = "text-brand-800/70";
+  return (
+    <div className="mx-3 mb-2.5 flex shrink-0 gap-1 rounded-full border border-brand-100 bg-brand-50 p-1" role="tablist" aria-label="Vue des rencontres">
+      <Link href="/rencontres?vue=match" replace role="tab" aria-selected={view === "match"} className={cx(base, view === "match" ? on : off)}><Cards size={18} weight={view === "match" ? "fill" : "regular"} />Match</Link>
+      {premium ? (
+        <Link href="/rencontres" replace role="tab" aria-selected={view === "grille"} className={cx(base, view === "grille" ? on : off)}><SquaresFour size={18} weight={view === "grille" ? "fill" : "regular"} />Découverte</Link>
+      ) : (
+        <button role="tab" aria-selected={false} aria-label="Découverte, réservée aux abonnés Premium" onClick={() => setInvite(true)} className={cx(base, "text-ink/40")}>
+          <SquaresFour size={18} />Découverte<span className="grid h-[18px] w-[18px] place-items-center rounded-full bg-gold-500 text-white"><Crown size={11} weight="fill" /></span>
+        </button>
+      )}
+      <DiscoverInvite open={invite} onClose={() => setInvite(false)} />
+    </div>
+  );
+}
+
 const SORTS = [
   { key: "proches", label: "Près de moi" },
   { key: "affinites", label: "Affinités" },
@@ -150,10 +204,10 @@ function Grid() {
         <div className="flex h-14 items-center px-4">
           <h1 className="min-w-0 flex-1 truncate font-display text-[24px] font-semibold">Découverte</h1>
           <LikesLink />
-          <IconBtn href="/rencontres?vue=match" label="Voir les profils un par un" className="mr-1 bg-white shadow-soft"><Cards size={20} /></IconBtn>
           <FilterBtn onClick={() => setFilters(true)} />
         </div>
       </header>
+      <div className="pt-1"><ViewSwitch view="grille" /></div>
       <div className="px-3 pb-8 pt-1">
         <label className="flex h-12 items-center gap-2.5 rounded-full bg-white px-4 shadow-soft focus-within:ring-2 focus-within:ring-brand-300">
           <MagnifyingGlass size={19} className="shrink-0 text-muted" />
@@ -222,9 +276,9 @@ function Deck({ first }: { first: string }) {
         <IconBtn label={premium ? "Retour à la grille Découverte" : "Retour"} onClick={back}><ArrowLeft size={22} /></IconBtn>
         <h1 className="min-w-0 flex-1 truncate pl-1 font-display text-[22px] font-semibold">Rencontres</h1>
         <LikesLink />
-        {!premium && <IconBtn href="/premium" label="Grille Découverte, réservée aux abonnés" className="mr-1 bg-white shadow-soft"><SquaresFour size={20} /><span className="absolute -right-0.5 -top-0.5 grid h-[18px] w-[18px] place-items-center rounded-full bg-gold-400 text-brand-900"><Crown size={11} weight="fill" /></span></IconBtn>}
         <FilterBtn onClick={() => setFilters(true)} />
       </header>
+      <ViewSwitch view="match" />
 
       <div className="relative mx-3 min-h-0 flex-1">
         {!top ? (
