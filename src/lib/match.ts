@@ -21,11 +21,11 @@ const has = (value: string | undefined, wanted: string) => !fold(wanted) || fold
 export function applyFilters(list: Member[], f: Filters, premium: boolean) {
   return list.filter((m) =>
     (!f.country || m.country === f.country) && (!f.city || m.city === f.city) && m.age >= f.ageMin && m.age <= f.ageMax &&
-    (!f.confession || (m.confession === f.confession && has(m.church, f.church) && has(m.network, f.network))) && (!f.intent || m.intent === f.intent) &&
+    (!f.confession || (m.confession === f.confession && (!premium || (has(m.church, f.church) && has(m.network, f.network))))) && (!f.intent || m.intent === f.intent) &&
     (!premium || ((!f.certifiedOnly || m.certified) && (!f.onlineOnly || !!m.online) && (!f.practice || m.practice === f.practice) && (!f.timeline || m.timeline === f.timeline) && (!f.interests?.length || m.interests.some((x) => f.interests!.includes(x))))));
 }
 
-const PREMIUM_ONLY = ["certifiedOnly", "onlineOnly", "practice", "timeline", "interests"];
+const PREMIUM_ONLY = ["church", "network", "certifiedOnly", "onlineOnly", "practice", "timeline", "interests"];
 /** Nombre de filtres réglés par le membre, pour la pastille du bouton Filtres. */
 export const activeFilters = (f: Filters, premium: boolean) =>
   (Object.keys(DEFAULT_FILTERS) as (keyof Filters)[]).filter((k) => (Array.isArray(DEFAULT_FILTERS[k]) ? !!(f[k] as string[] | undefined)?.length : (f[k] ?? DEFAULT_FILTERS[k]) !== DEFAULT_FILTERS[k]) && (premium || !PREMIUM_ONLY.includes(k))).length;

@@ -282,7 +282,7 @@ export const useStore = create<Store>()(
           set({ premiumUntil: until });
           notify({ type: "compte", title: "Premium renouvelé", text: `Votre abonnement ${plan.label} a été renouvelé : ${plan.price.toLocaleString("fr-FR")} FCFA débités. Prochaine échéance le ${new Date(until).toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}.`, href: "/premium" });
         } else {
-          set({ premiumUntil: 0, premiumPlan: "", autoRenew: false, filters: { ...s.filters, certifiedOnly: false, onlineOnly: false, practice: DEFAULT_FILTERS.practice, timeline: "", interests: [] } });
+          set({ premiumUntil: 0, premiumPlan: "", autoRenew: false, filters: { ...s.filters, church: "", network: "", certifiedOnly: false, onlineOnly: false, practice: DEFAULT_FILTERS.practice, timeline: "", interests: [] } });
           notify({ type: "compte", title: "Votre Premium est terminé", text: "Vous êtes de nouveau en offre gratuite. Vos Matchs et vos conversations sont conservés.", href: "/premium" });
         }
       };

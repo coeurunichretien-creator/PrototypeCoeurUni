@@ -1,6 +1,6 @@
 "use client";
 
-import { Crown, HandsPraying, Heart, SealCheck } from "@phosphor-icons/react";
+import { Church, Crown, HandsPraying, SealCheck } from "@phosphor-icons/react";
 import { useRouter } from "next/navigation";
 import { ReactNode, useState } from "react";
 import { CommunityInputs, MultiChips } from "@/components/profile";
@@ -51,7 +51,7 @@ export function FilterSheet({ open, onClose }: { open: boolean; onClose: () => v
           {/* Changer de confession vide les deux précisions : une paroisse n'a pas de sens pour une autre confession. */}
           <MultiChips options={CONFESSIONS.slice(0, 6)} value={f.confession ? [f.confession] : []} onChange={(v) => up({ confession: v[v.length - 1] ?? "", church: "", network: "" })} />
           {f.confession
-            ? <div className="mt-3"><CommunityInputs optional examples={false} confession={f.confession} church={f.church} network={f.network} onChange={up} /></div>
+            ? <div className="mt-3"><Gate locked={!premium} label="Précisions de la communauté" onLocked={() => setInvite(true)}><CommunityInputs optional examples={false} confession={f.confession} church={premium ? f.church : ""} network={premium ? f.network : ""} onChange={up} /></Gate></div>
             : <p className="mt-2 text-[13px] leading-snug text-muted">Choisissez une confession pour préciser, si vous le souhaitez, la paroisse ou l'église.</p>}
         </div>
         <div><L>Projet de mariage</L><MultiChips options={INTENTS} value={f.intent ? [f.intent] : []} onChange={(v) => up({ intent: v[v.length - 1] ?? "" })} /></div>
@@ -93,9 +93,9 @@ function Gate({ locked, label, onLocked, children }: { locked: boolean; label: s
 }
 
 const PERKS = [
+  { Icon: Church, title: "Votre communauté, précisément", text: "Paroisse, église, diocèse ou fédération : cherchez au plus près de votre confession." },
   { Icon: SealCheck, title: "Comptes certifiés et membres en ligne", text: "Échangez en confiance, avec quelqu'un qui peut vous répondre tout de suite." },
   { Icon: HandsPraying, title: "Pratique religieuse et échéance du projet", text: "Rencontrez quelqu'un qui vit sa foi et avance au même rythme que vous." },
-  { Icon: Heart, title: "Centres d'intérêt en commun", text: "Partez de ce que vous aimez déjà tous les deux." },
 ];
 
 /** Invitation ouverte quand un membre de l'offre gratuite touche un filtre avancé. « Plus tard » ramène aux filtres. */
