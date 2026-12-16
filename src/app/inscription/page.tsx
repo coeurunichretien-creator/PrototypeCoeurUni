@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { Divider, SocialButtons } from "@/components/auth";
 import { Btn, Field, Header } from "@/components/ui";
+import { REFERRAL_BOOST_DAYS } from "@/lib/data";
 import { useStore } from "@/lib/store";
 import { cx } from "@/lib/utils";
 import { TEXT } from "@/lib/limits";
@@ -14,6 +15,7 @@ export default function Inscription() {
   const [email, setEmail] = useState("");
   const [pwd, setPwd] = useState("");
   const [pwd2, setPwd2] = useState("");
+  const [code, setCode] = useState("");
   const [ok, setOk] = useState(false);
   const [tried, setTried] = useState(false);
   const [taken, setTaken] = useState(false);
@@ -24,7 +26,7 @@ export default function Inscription() {
     e.preventDefault();
     setTried(true);
     if (emailErr || pwdErr || pwd2Err || !ok) return;
-    if (!signUp(email.trim(), "email", pwd)) setTaken(true);
+    if (!signUp(email.trim(), "email", pwd, code)) setTaken(true);
   };
   return (
     <div className="min-h-full bg-white">
@@ -36,6 +38,7 @@ export default function Inscription() {
           <Field label="Adresse e-mail" type="email" maxLength={TEXT.email} autoComplete="email" placeholder="prenom@exemple.com" value={email} onChange={(e) => { setEmail(e.target.value); setTaken(false); }} error={tried ? emailErr : ""} />
           <Field label="Mot de passe" type="password" maxLength={TEXT.password} autoComplete="new-password" placeholder="8 caractères minimum" value={pwd} onChange={(e) => setPwd(e.target.value)} error={tried ? pwdErr : ""} />
           <Field label="Confirmer le mot de passe" type="password" maxLength={TEXT.password} autoComplete="new-password" placeholder="Saisissez-le une seconde fois" value={pwd2} onChange={(e) => setPwd2(e.target.value)} error={tried || (pwd2.length >= pwd.length && pwd2 !== pwd) ? pwd2Err : ""} />
+          <Field label="Code de parrainage (facultatif)" maxLength={12} autoComplete="off" autoCapitalize="characters" placeholder="Exemple : AWA-1234" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} hint={`Un proche vous a invité ? Avec son code, vous recevez ${REFERRAL_BOOST_DAYS} jours de Boost dès que votre profil est créé.`} />
         </div>
         <button type="button" role="checkbox" aria-checked={ok} onClick={() => setOk(!ok)} className="mt-5 flex items-start gap-3 text-left">
           <span className={cx("mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-lg border-2 transition", ok ? "border-brand-500 bg-brand-500 text-white" : tried ? "border-danger" : "border-line")}>{ok && <Check size={15} weight="bold" />}</span>
@@ -44,7 +47,7 @@ export default function Inscription() {
         {tried && !ok && <p role="alert" className="mt-2 pl-9 text-[13px] text-danger">Cochez cette case pour créer votre compte.</p>}
         <Btn full className="mt-6" type="submit">Créer mon compte</Btn>
         <Divider>ou</Divider>
-        <SocialButtons mode="up" />
+        <SocialButtons mode="up" referralCode={code} />
         <p className="mt-7 text-center text-[15px] text-muted">Déjà membre ? <Link href="/connexion" className="inline-block py-2 font-semibold text-brand-600">Se connecter</Link></p>
       </form>
     </div>

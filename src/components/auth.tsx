@@ -5,7 +5,7 @@ import { useStore } from "@/lib/store";
 import { Btn, Sheet } from "./ui";
 
 /** Connexion Google / Apple simulée : une feuille imite le sélecteur de compte du téléphone. */
-export function SocialButtons({ mode }: { mode: "in" | "up" }) {
+export function SocialButtons({ mode, referralCode }: { mode: "in" | "up"; referralCode?: string }) {
   const [provider, setProvider] = useState<"google" | "apple" | null>(null);
   const [busy, setBusy] = useState(false);
   const { signUp, signIn, say } = useStore.getState();
@@ -22,7 +22,7 @@ export function SocialButtons({ mode }: { mode: "in" | "up" }) {
         setProvider(null);
         return say(`Aucun compte ${name} sur cet appareil. Créez d'abord un compte.`, "warn");
       }
-      signUp(email, provider!);
+      signUp(email, provider!, undefined, referralCode);
       say(`Compte créé avec ${name}`);
     }, 900);
   };

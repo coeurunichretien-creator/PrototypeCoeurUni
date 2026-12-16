@@ -4,7 +4,7 @@ import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import {
   AUTO_REPLIES, FRIEND_REPLIES, CEvent, COMMUNITY_ONLY, Comment, FREE_EVENTS_PER_MONTH, FREE_LIKES_PER_DAY, Gender, MEMBERS, MotivationId, PRAYER_QUOTA, PRAYER_QUOTA_PREMIUM, PREMIUM_PLANS, PRO_PLANS, Post, PostKind, Prayer,
-  PROMOTIONS, REFERRAL_GOAL, Story, VOICE_LIMITS, byId, seedEvents, seedPosts, seedPrayers, seedStories,
+  PROMOTIONS, REFERRAL_BOOST_DAYS, Story, VOICE_LIMITS, byId, seedEvents, seedPosts, seedPrayers, seedStories,
 } from "./data";
 import { hasEnded, serviceFee, tierPrice } from "./events";
 import { seatCode } from "./ticket";
@@ -92,6 +92,8 @@ type Data = {
   lang: "fr" | "en";
   filters: Filters;
   referral: { code: string; filleuls: { name: string; at: number }[]; claimed: string };
+  /** Compte créé avec le code d'un proche : le Boost de bienvenue démarre à la création du profil. */
+  referred: boolean;
   queue: QueueItem[];
   ambientAt: number; ambientIdx: number;
 };
@@ -104,7 +106,7 @@ type Transient = {
 };
 
 type Actions = {
-  signUp: (email: string, provider: "email" | "google" | "apple", password?: string) => boolean;
+  signUp: (email: string, provider: "email" | "google" | "apple", password?: string, referralCode?: string) => boolean;
   verifyEmail: () => void;
   /** Sans mot de passe : connexion Google ou Apple. "social" : le compte existe mais a été créé avec Google ou Apple. */
   signIn: (email: string, password?: string) => "ok" | "none" | "wrong" | "social";
@@ -169,7 +171,6 @@ type Actions = {
   buyBoost: (days: number) => void;
   submitCertification: () => void;
   addReferral: () => void;
-  claimReward: (kind: "premium" | "boost") => void;
   readNotif: (id: string) => void;
   readAllNotifs: () => void;
   setNotifPref: (t: NotifType, v: boolean) => void;
@@ -194,7 +195,7 @@ function blank(): Data {
     liked: [], passed: [], likedMe: [], matches: [], unmatched: [], seenLikes: [], likeDay: "", likeCount: 0, chats: {}, unread: {}, friends: {}, blocked: [], reports: [], hidden: [],
     posts: seedPosts(now), stories: seedStories(now), prayers: seedPrayers(now), events: seedEvents(now), tickets: [], interested: [], quiz: {},
     notifs: [], notifPrefs: allPrefs(), privacy: { showOnline: true, showCity: true, discoverable: true, friendRequests: true }, lang: "fr",
-    filters: DEFAULT_FILTERS, referral: { code: "", filleuls: [], claimed: "" }, queue: [], ambientAt: now + 35_000, ambientIdx: 0,
+    filters: DEFAULT_FILTERS, referral: { code: "", filleuls: [], claimed: "" }, referred: false, queue: [], ambientAt: now + 35_000, ambientIdx: 0,
   };
 }
 
@@ -384,10 +385,10 @@ export const useStore = create<Store>()(
         clearToast: () => set({ toast: null }),
         clearBanner: () => set({ banner: null }),
 
-        signUp: (email, provider, password) => {
+        signUp: (email, provider, password, referralCode) => {
           // Un compte existe déjà avec cette adresse : on ne l'écrase pas.
           if (get().account?.email.toLowerCase() === email.trim().toLowerCase()) return false;
-          set({ ...blank(), account: { email: email.trim(), provider, verified: provider !== "email", pass: password ? digest(password) : undefined }, loggedIn: true });
+          set({ ...blank(), account: { email: email.trim(), provider, verified: provider !== "email", pass: password ? digest(password) : undefined }, loggedIn: true, referred: !!referralCode?.trim() });
           return true;
         },
         verifyEmail: () => set((s) => ({ account: s.account && { ...s.account, verified: true } })),
@@ -420,7 +421,12 @@ export const useStore = create<Store>()(
           seedMyEvent(me, now);
         },
 
-        completeProfile: (me) => set((s) => ({ me, ...seedRelations(me, Date.now()), privacy: { ...s.privacy, discoverable: wantsDating(me) } })),
+        completeProfile: (me) => {
+          const referred = get().referred;
+          set((s) => ({ me, ...seedRelations(me, Date.now()), privacy: { ...s.privacy, discoverable: wantsDating(me) }, referred: false, ...(referred ? { boostUntil: Date.now() + REFERRAL_BOOST_DAYS * 864e5 } : {}) }));
+          // Inscrit avec le code d'un proche : le Boost de bienvenue démarre à la création du profil.
+          if (referred) notify({ type: "recompense", title: `${REFERRAL_BOOST_DAYS} jours de Boost offerts`, text: "Grâce à votre parrainage, votre profil est mis en avant dans les rencontres.", href: "/parrainage" });
+        },
         updateMe: (patch) => set((s) => {
           if (!s.me) return {};
           const me = { ...s.me, ...patch };
@@ -639,11 +645,8 @@ export const useStore = create<Store>()(
           const s = get();
           const filleuls = [...s.referral.filleuls, { name: names[s.referral.filleuls.length % names.length], at: Date.now() }];
           set({ referral: { ...s.referral, filleuls } });
-          if (filleuls.length === REFERRAL_GOAL) notify({ type: "recompense", title: "Récompense débloquée", text: "3 filleuls validés. Choisissez votre récompense.", href: "/parrainage" });
+          notify({ type: "recompense", title: "Un filleul vous a rejoint", text: "Merci de faire grandir la communauté. Votre filleul a reçu son Boost de bienvenue.", href: "/parrainage" });
         },
-        claimReward: (kind) => set((s) => kind === "premium"
-          ? { referral: { ...s.referral, claimed: kind }, premiumUntil: Math.max(Date.now(), s.premiumUntil) + 30 * 864e5, premiumPlan: s.premiumPlan || "offert" }
-          : { referral: { ...s.referral, claimed: kind }, boostUntil: Math.max(Date.now(), s.boostUntil) + 3 * 864e5 }),
 
         readNotif: (id) => set((s) => ({ notifs: s.notifs.map((n) => (n.id === id ? { ...n, read: true } : n)) })),
         readAllNotifs: () => set((s) => ({ notifs: s.notifs.map((n) => ({ ...n, read: true })) })),

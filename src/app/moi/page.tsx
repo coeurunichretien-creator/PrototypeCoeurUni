@@ -4,7 +4,7 @@ import { Briefcase, CalendarHeart, Crown, Gear, Gift, ImageSquare, Lightning, Pe
 import Link from "next/link";
 import { CompletionCard } from "@/components/completion";
 import { Certified, IconBtn, Portrait, Row } from "@/components/ui";
-import { REFERRAL_GOAL, confessionOf } from "@/lib/data";
+import { REFERRAL_BOOST_DAYS, confessionOf } from "@/lib/data";
 import { isBoosted, isPremium, isPro, useStore } from "@/lib/store";
 import { ageFrom, cx, remaining } from "@/lib/utils";
 
@@ -15,7 +15,7 @@ export default function Moi() {
   const boosted = isBoosted(s);
   const pro = isPro(s);
   const friends = Object.values(s.friends).filter((f) => f === "friend").length;
-  const filleuls = Math.min(REFERRAL_GOAL, s.referral.filleuls.length);
+  const filleuls = s.referral.filleuls.length;
   const stats = [[s.matches.length, "Matchs", "/messages"], [s.likedMe.length, "Likes reçus", "/rencontres/likes"], [friends, "Amis", "/communaute"]] as const;
 
   return (
@@ -77,9 +77,8 @@ export default function Moi() {
       <Link href="/parrainage" className="mx-3 mt-3 block rounded-[22px] bg-white p-4 shadow-soft transition active:scale-[0.99]">
         <div className="flex items-center gap-3">
           <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-brand-50 text-brand-600"><Gift size={22} weight="duotone" /></span>
-          <span className="flex-1"><span className="block font-display text-[17px] font-semibold">Parrainage</span><span className="block text-[13.5px] text-muted">{filleuls >= REFERRAL_GOAL ? (s.referral.claimed ? "Récompense reçue, merci !" : "Récompense à choisir") : `${filleuls} filleul${filleuls > 1 ? "s" : ""} sur ${REFERRAL_GOAL} pour un mois Premium ou un Boost`}</span></span>
+          <span className="flex-1"><span className="block font-display text-[17px] font-semibold">Parrainage</span><span className="block text-[13.5px] text-muted">{filleuls === 0 ? `Offrez ${REFERRAL_BOOST_DAYS} jours de Boost à vos proches` : `${filleuls} proche${filleuls > 1 ? "s ont" : " a"} rejoint CoeurUni grâce à vous`}</span></span>
         </div>
-        <div className="mt-3 flex gap-1.5">{Array.from({ length: REFERRAL_GOAL }).map((_, i) => <span key={i} className={cx("h-2 flex-1 rounded-full", i < filleuls ? "bg-brand-500" : "bg-brand-100")} />)}</div>
       </Link>
 
       <div className="mx-3 mt-3 divide-y divide-line/70 overflow-hidden rounded-[22px] bg-white shadow-soft">

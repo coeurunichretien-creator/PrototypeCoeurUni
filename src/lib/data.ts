@@ -446,7 +446,8 @@ export const SEED_AUDIO: Record<string, string> = { p3: "/audio/enseignement-att
 export const PRAYER_QUOTA = { ecrit: 3, audio: 2 };
 /** Quota mensuel avec Premium : plus large, pas illimité (anti-spam, stockage des audios). Réglable depuis l'admin. */
 export const PRAYER_QUOTA_PREMIUM = { ecrit: 10, audio: 5 };
-export const REFERRAL_GOAL = 3;
+/** Jours de Boost offerts au filleul quand il finalise son profil. Le parrain ne reçoit rien. */
+export const REFERRAL_BOOST_DAYS = 3;
 
 // Réponses automatiques simulées dans la messagerie
 export const AUTO_REPLIES = [
