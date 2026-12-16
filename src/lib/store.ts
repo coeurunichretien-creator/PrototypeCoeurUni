@@ -42,6 +42,8 @@ export type Filters = {
   /** Communauté chrétienne, précisée une fois la confession choisie : lieu de culte et rattachement. */
   church: string; network: string;
   intent: string; certifiedOnly: boolean; onlineOnly: boolean; practice: string;
+  /** Filtres avancés ajoutés ensuite : absents des réglages enregistrés avant eux. */
+  timeline?: string; interests?: string[];
 };
 type QueueItem = { id: string; kind: "likeback" | "delivered" | "typing" | "reply" | "friendAccept" | "certified" | "firstMessage" | "eventOk" | "sale"; at: number; memberId?: string };
 export type Ticket = { eventId: string; code: string; at: number; tierId?: string; tierName?: string; qty: number; paid: number; fee?: number };
@@ -49,7 +51,7 @@ export type Ticket = { eventId: string; code: string; at: number; tierId?: strin
 export type Sale = { id: string; memberId: string; tierId?: string; tierName?: string; qty: number; price: number; at: number; code: string; entered: string[] };
 export type Report = { id: string; kind: string; targetId: string; reason: string; at: number };
 
-export const DEFAULT_FILTERS: Filters = { gender: "", country: "", city: "", ageMin: 22, ageMax: 45, confession: "", church: "", network: "", intent: "", certifiedOnly: false, onlineOnly: false, practice: "" };
+export const DEFAULT_FILTERS: Filters = { gender: "", country: "", city: "", ageMin: 22, ageMax: 45, confession: "", church: "", network: "", intent: "", certifiedOnly: false, onlineOnly: false, practice: "", timeline: "", interests: [] };
 
 export const NOTIF_LABELS: Record<NotifType, string> = {
   like: "Likes reçus", match: "Nouveaux Matchs", message: "Messages", comment: "Commentaires et réactions", ami: "Demandes d'ami",
@@ -280,7 +282,7 @@ export const useStore = create<Store>()(
           set({ premiumUntil: until });
           notify({ type: "compte", title: "Premium renouvelé", text: `Votre abonnement ${plan.label} a été renouvelé : ${plan.price.toLocaleString("fr-FR")} FCFA débités. Prochaine échéance le ${new Date(until).toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}.`, href: "/premium" });
         } else {
-          set({ premiumUntil: 0, premiumPlan: "", autoRenew: false, filters: { ...s.filters, certifiedOnly: false, onlineOnly: false, practice: DEFAULT_FILTERS.practice } });
+          set({ premiumUntil: 0, premiumPlan: "", autoRenew: false, filters: { ...s.filters, certifiedOnly: false, onlineOnly: false, practice: DEFAULT_FILTERS.practice, timeline: "", interests: [] } });
           notify({ type: "compte", title: "Votre Premium est terminé", text: "Vous êtes de nouveau en offre gratuite. Vos Matchs et vos conversations sont conservés.", href: "/premium" });
         }
       };

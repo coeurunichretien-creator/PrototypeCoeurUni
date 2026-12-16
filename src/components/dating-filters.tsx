@@ -1,11 +1,11 @@
 "use client";
 
-import { Crown, HandsPraying, Lightning, Lock, SealCheck } from "@phosphor-icons/react";
+import { Crown, HandsPraying, Heart, Lock, SealCheck } from "@phosphor-icons/react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { CommunityInputs, MultiChips } from "@/components/profile";
 import { Btn, Pick, Sheet, Toggle } from "@/components/ui";
-import { CONFESSIONS, COUNTRIES, INTENTS, PRACTICES } from "@/lib/data";
+import { CONFESSIONS, COUNTRIES, INTENTS, INTERESTS, PRACTICES, TIMELINES } from "@/lib/data";
 import { DEFAULT_FILTERS, Filters, isPremium, otherGender, useStore } from "@/lib/store";
 import { cx } from "@/lib/utils";
 
@@ -63,8 +63,11 @@ export function FilterSheet({ open, onClose }: { open: boolean; onClose: () => v
           <div className="mt-3 space-y-3.5">
             <div className="flex items-center justify-between gap-3"><span className="text-[15px]">Comptes certifiés uniquement</span><Toggle label="Comptes certifiés uniquement" on={premium && f.certifiedOnly} onChange={(v) => lock(() => up({ certifiedOnly: v }))} /></div>
             <div className="flex items-center justify-between gap-3"><span className="text-[15px]">En ligne en ce moment</span><Toggle label="En ligne en ce moment" on={premium && f.onlineOnly} onChange={(v) => lock(() => (useStore.getState().privacy.showOnline ? up({ onlineOnly: v }) : useStore.getState().say("Ce filtre demande d'afficher votre propre statut en ligne (Paramètres, Confidentialité).", "info")))} /></div>
-            <div className="flex items-center justify-between gap-3"><span className="text-[15px]">Pratique chaque semaine</span><Toggle label="Pratique chaque semaine" on={premium && !!f.practice} onChange={(v) => lock(() => up({ practice: v ? PRACTICES[0] : "" }))} /></div>
           </div>
+          {/* Sans Premium, rien n'est coché : toucher un choix présente l'offre. */}
+          <div className="mt-4"><L>Pratique religieuse</L><MultiChips options={PRACTICES} value={premium && f.practice ? [f.practice] : []} onChange={(v) => lock(() => up({ practice: v[v.length - 1] ?? "" }))} /></div>
+          <div className="mt-4"><L>Échéance du projet</L><MultiChips options={TIMELINES} value={premium && f.timeline ? [f.timeline] : []} onChange={(v) => lock(() => up({ timeline: v[v.length - 1] ?? "" }))} /></div>
+          <div className="mt-4"><L>{"Centres d'intérêt en commun"}</L><MultiChips options={INTERESTS} value={premium ? f.interests ?? [] : []} onChange={(v) => lock(() => up({ interests: v }))} /></div>
           {!premium && <p className="mt-3 text-[13px] text-gold-700">Touchez un filtre pour voir ce que Premium vous apporte.</p>}
         </div>
       </div>
@@ -78,9 +81,9 @@ export function FilterSheet({ open, onClose }: { open: boolean; onClose: () => v
 }
 
 const PERKS = [
-  { Icon: SealCheck, title: "Comptes certifiés uniquement", text: "Échangez en confiance avec des membres vérifiés." },
-  { Icon: Lightning, title: "En ligne en ce moment", text: "Écrivez à quelqu'un qui peut vous répondre tout de suite." },
-  { Icon: HandsPraying, title: "Pratique chaque semaine", text: "Rencontrez quelqu'un qui vit sa foi au même rythme que vous." },
+  { Icon: SealCheck, title: "Comptes certifiés et membres en ligne", text: "Échangez en confiance, avec quelqu'un qui peut vous répondre tout de suite." },
+  { Icon: HandsPraying, title: "Pratique religieuse et échéance du projet", text: "Rencontrez quelqu'un qui vit sa foi et avance au même rythme que vous." },
+  { Icon: Heart, title: "Centres d'intérêt en commun", text: "Partez de ce que vous aimez déjà tous les deux." },
 ];
 
 /** Invitation ouverte quand un membre de l'offre gratuite touche un filtre avancé. « Plus tard » ramène aux filtres. */
