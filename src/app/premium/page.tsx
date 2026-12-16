@@ -13,7 +13,7 @@ const PERKS = [
   { Icon: SquaresFour, title: "Découverte des profils", text: "La grille réservée aux abonnés : voyez plusieurs membres d'un seul regard, triez-les et ouvrez ceux qui vous parlent." },
   { Icon: Eye, title: "Voir qui vous a liké", text: "Découvrez les membres intéressés et matchez sans attendre." },
   { Icon: Heart, title: "Likes illimités", text: `Au lieu de ${FREE_LIKES_PER_DAY} par jour avec l'offre gratuite.` },
-  { Icon: SlidersHorizontal, title: "Filtres avancés", text: "Comptes certifiés, membres en ligne, pratique régulière." },
+  { Icon: SlidersHorizontal, title: "Filtres avancés", text: "Paroisse, église ou diocèse, comptes certifiés, membres en ligne, pratique religieuse et centres d'intérêt." },
   { Icon: Microphone, title: "Messages vocaux plus longs", text: `Jusqu'à ${VOICE_LIMITS.premium.maxSec / 60} minutes par message et ${VOICE_LIMITS.premium.perDay} par jour, au lieu de ${VOICE_LIMITS.free.maxSec / 60} minute et ${VOICE_LIMITS.free.perDay} par jour.` },
   { Icon: HandsPraying, title: "Plus d'intentions de prière", text: `${PRAYER_QUOTA_PREMIUM.ecrit} écrites et ${PRAYER_QUOTA_PREMIUM.audio} audio par mois, au lieu de ${PRAYER_QUOTA.ecrit} et ${PRAYER_QUOTA.audio}. Soutenir et commenter restent gratuits pour tous.` },
 ];
