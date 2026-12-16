@@ -1,0 +1,75 @@
+"use client";
+
+import { Crown, Lock } from "@phosphor-icons/react";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { CommunityInputs, MultiChips } from "@/components/profile";
+import { Btn, Pick, Sheet, Toggle } from "@/components/ui";
+import { CONFESSIONS, COUNTRIES, INTENTS, PRACTICES } from "@/lib/data";
+import { DEFAULT_FILTERS, Filters, isPremium, otherGender, useStore } from "@/lib/store";
+import { cx } from "@/lib/utils";
+
+const L = ({ children }: { children: string }) => <span className="mb-2 block text-[14px] font-medium">{children}</span>;
+
+/** Filtres de recherche des rencontres, communs à la grille Découverte et au Match View. */
+export function FilterSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const saved = useStore((s) => s.filters);
+  const mine = useStore((s) => s.me!.gender);
+  const premium = useStore(isPremium);
+  const setFilters = useStore((s) => s.setFilters);
+  const router = useRouter();
+  const [f, setF] = useState<Filters>(saved);
+  const [was, setWas] = useState(open);
+  if (open !== was) { setWas(open); if (open) setF(saved); }
+  const up = (p: Partial<Filters>) => setF((x) => ({ ...x, ...p }));
+  const lock = (run: () => void) => (premium ? run() : (onClose(), router.push("/premium")));
+  const wanted = f.gender || otherGender(mine);
+  return (
+    <Sheet open={open} onClose={onClose} title="Filtres" tall>
+      <div className="space-y-5 pb-24">
+        <div>
+          <L>Genre recherché</L>
+          <div className="grid grid-cols-2 gap-3" role="radiogroup" aria-label="Genre recherché">
+            {(["femme", "homme"] as const).map((g) => (
+              <button key={g} type="button" role="radio" aria-checked={wanted === g} onClick={() => up({ gender: g === otherGender(mine) ? "" : g })} className={cx("h-12 rounded-2xl border-2 text-[15.5px] font-semibold transition active:scale-95", wanted === g ? "border-brand-500 bg-brand-50 text-brand-800" : "border-line bg-white")}>{g === "femme" ? "Femme" : "Homme"}</button>
+            ))}
+          </div>
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <Pick label="Pays" value={f.country} onChange={(country) => up({ country, city: "" })} options={Object.keys(COUNTRIES)} placeholder="Tous les pays" />
+          <Pick label="Ville" value={f.city} onChange={(city) => up({ city })} options={COUNTRIES[f.country] ?? []} placeholder="Toutes" />
+        </div>
+        <div>
+          <div className="flex items-baseline justify-between"><span className="text-[14px] font-medium">Âge</span><span className="font-display text-[17px] font-semibold text-brand-700">{f.ageMin} à {f.ageMax} ans</span></div>
+          <div className="mt-2 grid grid-cols-2 gap-4">
+            <label className="text-[13px] text-muted">Minimum<input type="range" min={18} max={60} value={f.ageMin} onChange={(e) => up({ ageMin: Math.min(+e.target.value, f.ageMax - 1) })} className="mt-1 block w-full accent-brand-500" /></label>
+            <label className="text-[13px] text-muted">Maximum<input type="range" min={19} max={70} value={f.ageMax} onChange={(e) => up({ ageMax: Math.max(+e.target.value, f.ageMin + 1) })} className="mt-1 block w-full accent-brand-500" /></label>
+          </div>
+        </div>
+        <div>
+          <L>Communauté chrétienne</L>
+          {/* Changer de confession vide les deux précisions : une paroisse n'a pas de sens pour une autre confession. */}
+          <MultiChips options={CONFESSIONS.slice(0, 6)} value={f.confession ? [f.confession] : []} onChange={(v) => up({ confession: v[v.length - 1] ?? "", church: "", network: "" })} />
+          {f.confession
+            ? <div className="mt-3"><CommunityInputs optional examples={false} confession={f.confession} church={f.church} network={f.network} onChange={up} /></div>
+            : <p className="mt-2 text-[13px] leading-snug text-muted">Choisissez une confession pour préciser, si vous le souhaitez, la paroisse ou l'église.</p>}
+        </div>
+        <div><L>Projet de mariage</L><MultiChips options={INTENTS} value={f.intent ? [f.intent] : []} onChange={(v) => up({ intent: v[v.length - 1] ?? "" })} /></div>
+
+        <div className="rounded-[22px] bg-gold-50 p-4 ring-1 ring-gold-100">
+          <div className="flex items-center gap-2 text-gold-700"><Crown size={20} weight="fill" /><span className="text-[15px] font-semibold">Filtres avancés Premium</span>{!premium && <Lock size={15} className="ml-auto" />}</div>
+          <div className="mt-3 space-y-3.5">
+            <div className="flex items-center justify-between gap-3"><span className="text-[15px]">Comptes certifiés uniquement</span><Toggle label="Comptes certifiés uniquement" on={premium && f.certifiedOnly} onChange={(v) => lock(() => up({ certifiedOnly: v }))} /></div>
+            <div className="flex items-center justify-between gap-3"><span className="text-[15px]">En ligne en ce moment</span><Toggle label="En ligne en ce moment" on={premium && f.onlineOnly} onChange={(v) => lock(() => (useStore.getState().privacy.showOnline ? up({ onlineOnly: v }) : useStore.getState().say("Ce filtre demande d'afficher votre propre statut en ligne (Paramètres, Confidentialité).", "info")))} /></div>
+            <div className="flex items-center justify-between gap-3"><span className="text-[15px]">Pratique chaque semaine</span><Toggle label="Pratique chaque semaine" on={premium && !!f.practice} onChange={(v) => lock(() => up({ practice: v ? PRACTICES[0] : "" }))} /></div>
+          </div>
+          {!premium && <p className="mt-3 text-[13px] text-gold-700">Touchez un filtre pour découvrir Premium.</p>}
+        </div>
+      </div>
+      <div className="sticky bottom-0 -mx-5 flex gap-2.5 border-t border-line bg-white px-5 pb-1 pt-3">
+        <Btn tone="line" className="flex-1" onClick={() => setF(DEFAULT_FILTERS)}>Réinitialiser</Btn>
+        <Btn className="flex-[1.4]" onClick={() => { setFilters({ ...f, church: f.church.trim(), network: f.network.trim() }); onClose(); }}>Appliquer</Btn>
+      </div>
+    </Sheet>
+  );
+}

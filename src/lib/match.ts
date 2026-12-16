@@ -1,4 +1,5 @@
 import { Member } from "./data";
+import { DEFAULT_FILTERS } from "./store";
 import type { Filters, Me } from "./store";
 
 /** Points communs affichés sur une carte de profil. */
@@ -13,9 +14,18 @@ export function commonPoints(me: Me, m: Member): string[] {
   return out;
 }
 
+/** Comparaison souple pour les champs saisis à la main : sans accents ni majuscules. */
+const fold = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+const has = (value: string | undefined, wanted: string) => !fold(wanted) || fold(value ?? "").includes(fold(wanted));
+
 export function applyFilters(list: Member[], f: Filters, premium: boolean) {
   return list.filter((m) =>
     (!f.country || m.country === f.country) && (!f.city || m.city === f.city) && m.age >= f.ageMin && m.age <= f.ageMax &&
-    (!f.confession || m.confession === f.confession) && (!f.intent || m.intent === f.intent) &&
+    (!f.confession || (m.confession === f.confession && has(m.church, f.church) && has(m.network, f.network))) && (!f.intent || m.intent === f.intent) &&
     (!premium || ((!f.certifiedOnly || m.certified) && (!f.onlineOnly || !!m.online) && (!f.practice || m.practice === f.practice))));
 }
+
+const PREMIUM_ONLY = ["certifiedOnly", "onlineOnly", "practice"];
+/** Nombre de filtres réglés par le membre, pour la pastille du bouton Filtres. */
+export const activeFilters = (f: Filters, premium: boolean) =>
+  (Object.keys(DEFAULT_FILTERS) as (keyof Filters)[]).filter((k) => f[k] !== DEFAULT_FILTERS[k] && (premium || !PREMIUM_ONLY.includes(k))).length;

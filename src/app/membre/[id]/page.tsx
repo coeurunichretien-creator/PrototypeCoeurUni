@@ -35,7 +35,7 @@ export default function Membre() {
     if (s.like(m.id) === "ok") s.say(`Like envoyé à ${m.firstName}`);
   };
   const facts = [
-    [Cross, confessionOf(m)], [Church, m.church], [Clock, m.practice], [BookOpenText, `Verset préféré : ${m.verse}`],
+    [Cross, confessionOf(m)], [Church, [m.church, m.network].filter(Boolean).join(", ")], [Clock, m.practice], [BookOpenText, `Verset préféré : ${m.verse}`],
   ] as const;
 
   return (

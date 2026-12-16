@@ -13,6 +13,8 @@ import { uid } from "./utils";
 export type Me = {
   firstName: string; lastName: string; gender: Gender; birth: string; country: string; city: string; bio: string;
   photo?: string; avatar?: number; confession: string; practice: string; church: string; intent: string; timeline: string;
+  /** Diocèse, dénomination, assemblée, fédération ou juridiction, selon la confession (facultatif). */
+  network?: string;
   expectations: string[]; interests: string[]; job: string;
   /** Raisons de rejoindre CoeurUni. Sans « mariage », le membre n'apparaît pas dans les rencontres. */
   motivations: MotivationId[];
@@ -20,6 +22,8 @@ export type Me = {
   cover?: string;
 };
 /** Vrai si le membre a rejoint CoeurUni (aussi) pour rencontrer quelqu'un. */
+/** Délai entre deux rappels de profil : assez long pour ne pas lasser. */
+export const NUDGE_EVERY = 3 * 24 * 3600_000;
 export const wantsDating = (me: Pick<Me, "motivations"> | null | undefined) => !!me?.motivations?.includes("mariage");
 
 export type NotifType = "like" | "match" | "message" | "comment" | "ami" | "recompense" | "priere" | "evenement" | "compte";
@@ -31,14 +35,21 @@ export type Message = { id: string; from: "me" | "them"; text: string; at: numbe
 /** Un ancien message sans statut est considéré comme lu. */
 export const statusOf = (m: Message): MessageStatus => m.status ?? "read";
 export type Match = { memberId: string; at: number };
-export type Filters = { country: string; city: string; ageMin: number; ageMax: number; confession: string; intent: string; certifiedOnly: boolean; onlineOnly: boolean; practice: string };
+export type Filters = {
+  /** Genre recherché. Vide : le genre opposé au sien, comme avant ce filtre. */
+  gender: Gender | "";
+  country: string; city: string; ageMin: number; ageMax: number; confession: string;
+  /** Communauté chrétienne, précisée une fois la confession choisie : lieu de culte et rattachement. */
+  church: string; network: string;
+  intent: string; certifiedOnly: boolean; onlineOnly: boolean; practice: string;
+};
 type QueueItem = { id: string; kind: "likeback" | "delivered" | "typing" | "reply" | "friendAccept" | "certified" | "firstMessage" | "eventOk" | "sale"; at: number; memberId?: string };
 export type Ticket = { eventId: string; code: string; at: number; tierId?: string; tierName?: string; qty: number; paid: number; fee?: number };
 /** Un billet vendu sur un événement de l'utilisateur. `entered` liste les places déjà validées à l'entrée. */
 export type Sale = { id: string; memberId: string; tierId?: string; tierName?: string; qty: number; price: number; at: number; code: string; entered: string[] };
 export type Report = { id: string; kind: string; targetId: string; reason: string; at: number };
 
-export const DEFAULT_FILTERS: Filters = { country: "", city: "", ageMin: 22, ageMax: 45, confession: "", intent: "", certifiedOnly: false, onlineOnly: false, practice: "" };
+export const DEFAULT_FILTERS: Filters = { gender: "", country: "", city: "", ageMin: 22, ageMax: 45, confession: "", church: "", network: "", intent: "", certifiedOnly: false, onlineOnly: false, practice: "" };
 
 export const NOTIF_LABELS: Record<NotifType, string> = {
   like: "Likes reçus", match: "Nouveaux Matchs", message: "Messages", comment: "Commentaires et réactions", ami: "Demandes d'ami",
@@ -51,6 +62,8 @@ type Data = {
   loggedIn: boolean;
   me: Me | null;
   certification: "none" | "pending" | "certified";
+  /** Prochain moment où un rappel « complétez votre profil » peut s'afficher sur l'accueil. */
+  profileNudgeAt: number;
   premiumUntil: number;
   premiumPlan: string;
   autoRenew: boolean;
@@ -101,6 +114,8 @@ type Actions = {
   completeProfile: (me: Me) => void;
   updateMe: (patch: Partial<Me>) => void;
   setFilters: (f: Filters) => void;
+  /** Reporte le rappel de profil de quelques jours. */
+  snoozeProfileNudge: () => void;
   like: (id: string) => "ok" | "match" | "quota";
   pass: (id: string) => void;
   rewind: (id?: string) => void;
@@ -173,7 +188,7 @@ const allPrefs = (): Record<NotifType, boolean> => ({ like: true, match: true, m
 function blank(): Data {
   const now = Date.now();
   return {
-    seededAt: now, account: null, loggedIn: false, me: null, certification: "none", premiumUntil: 0, premiumPlan: "", autoRenew: false, boostUntil: 0, proUntil: 0, proPlan: "", proAutoRenew: false, sales: {},
+    seededAt: now, account: null, loggedIn: false, me: null, certification: "none", profileNudgeAt: 0, premiumUntil: 0, premiumPlan: "", autoRenew: false, boostUntil: 0, proUntil: 0, proPlan: "", proAutoRenew: false, sales: {},
     liked: [], passed: [], likedMe: [], matches: [], unmatched: [], seenLikes: [], likeDay: "", likeCount: 0, chats: {}, unread: {}, friends: {}, blocked: [], reports: [], hidden: [],
     posts: seedPosts(now), stories: seedStories(now), prayers: seedPrayers(now), events: seedEvents(now), tickets: [], interested: [], quiz: {},
     notifs: [], notifPrefs: allPrefs(), privacy: { showOnline: true, showCity: true, discoverable: true, friendRequests: true }, lang: "fr",
@@ -193,7 +208,9 @@ function digest(password: string): string {
   return a.toString(16).padStart(8, "0") + b.toString(16).padStart(8, "0");
 }
 
-export const pool = (gender: Gender) => MEMBERS.filter((m) => m.gender !== gender && !COMMUNITY_ONLY.includes(m.id));
+export const otherGender = (gender: Gender): Gender => (gender === "homme" ? "femme" : "homme");
+/** Membres proposés en rencontre. Sans genre recherché, ceux du genre opposé. */
+export const pool = (gender: Gender, wanted: Gender | "" = "") => MEMBERS.filter((m) => m.gender === (wanted || otherGender(gender)) && !COMMUNITY_ONLY.includes(m.id));
 
 /** État de départ une fois le profil créé : quelques likes reçus, un Match, des amis. */
 function seedRelations(me: Me, now: number): Partial<Data> {
@@ -410,6 +427,7 @@ export const useStore = create<Store>()(
           return { me, ...(turned ? { privacy: { ...s.privacy, discoverable: wantsDating(me) } } : {}) };
         }),
         setFilters: (filters) => set({ filters }),
+        snoozeProfileNudge: () => set({ profileNudgeAt: Date.now() + NUDGE_EVERY }),
 
         like: (id) => {
           const s = get();
@@ -741,7 +759,7 @@ export const useStore = create<Store>()(
     },
     {
       name: "coeuruni-prototype-v1",
-      version: 6,
+      version: 7,
       // Un quota de stockage dépassé (photos importées) ne doit pas bloquer l'action en cours.
       storage: createJSONStorage(() => {
         if (typeof window === "undefined") throw new Error("pas de stockage côté serveur");

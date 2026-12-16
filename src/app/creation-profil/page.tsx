@@ -2,7 +2,7 @@
 
 import { ArrowLeft } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
-import { Choice, CoverPicker, MotivationPicker, MultiChips, PhotoPicker } from "@/components/profile";
+import { Choice, CommunityInputs, CoverPicker, MotivationPicker, MultiChips, PhotoPicker } from "@/components/profile";
 import { Area, Btn, Field, IconBtn, Pick, Sheet } from "@/components/ui";
 import { CONFESSIONS, COUNTRIES, EXPECTATIONS, INTENTS, INTERESTS, PRACTICES, TIMELINES } from "@/lib/data";
 import { Me, useStore, wantsDating } from "@/lib/store";
@@ -103,7 +103,8 @@ export default function CreationProfil() {
             <>
               <div><span className="mb-2 block text-[14px] font-medium">Confession</span><MultiChips options={CONFESSIONS} value={me.confession ? [me.confession] : []} onChange={(v) => up({ confession: v[v.length - 1] ?? "" })} /></div>
               <div><span className="mb-2 mt-2 block text-[14px] font-medium">Votre pratique</span><Choice options={PRACTICES} value={me.practice} onChange={(practice) => up({ practice })} /></div>
-              <Field label="Église ou paroisse (facultatif)" maxLength={TEXT.church} value={me.church} onChange={(e) => up({ church: e.target.value })} placeholder="Paroisse Saint-Joseph de Médina" />
+              {/* Les deux champs suivent la confession choisie : paroisse et diocèse, église et assemblée… */}
+              {!!me.confession && <CommunityInputs optional confession={me.confession} church={me.church} network={me.network ?? ""} onChange={up} />}
             </>
           )}
           {at === "motivations" && (

@@ -2,10 +2,10 @@
 
 import { Camera, Check, ImageSquare, Trash } from "@phosphor-icons/react";
 import { useRef } from "react";
-import { MOTIVATIONS, MotivationId } from "@/lib/data";
+import { MOTIVATIONS, MotivationId, communityFields } from "@/lib/data";
 import { cx } from "@/lib/utils";
-import { AVATAR_COUNT, AvatarArt, Chip } from "./ui";
-import { loadImage } from "@/lib/limits";
+import { AVATAR_COUNT, AvatarArt, Chip, Field } from "./ui";
+import { TEXT, loadImage } from "@/lib/limits";
 
 /** Photo réelle ou avatar illustré : les deux sont acceptés, même pour un compte certifié. */
 export function PhotoPicker({ photo, avatar, onChange }: { photo?: string; avatar?: number; onChange: (v: { photo?: string; avatar?: number }) => void }) {
@@ -109,6 +109,18 @@ export function MotivationPicker({ value, onChange }: { value: MotivationId[]; o
           </button>
         );
       })}
+    </div>
+  );
+}
+
+/** Communauté chrétienne : deux champs facultatifs dont le nom suit la confession (paroisse et diocèse, église et assemblée…). */
+export function CommunityInputs({ confession, church, network, onChange, optional, examples = true }: { confession: string; church: string; network: string; onChange: (v: { church?: string; network?: string }) => void; optional?: boolean; examples?: boolean }) {
+  const c = communityFields(confession);
+  const tag = optional ? " (facultatif)" : "";
+  return (
+    <div className="grid gap-3">
+      <Field label={c.church + tag} maxLength={TEXT.church} value={church} onChange={(e) => onChange({ church: e.target.value })} placeholder={examples ? c.churchHint : undefined} />
+      <Field label={c.network + tag} maxLength={TEXT.church} value={network} onChange={(e) => onChange({ network: e.target.value })} placeholder={examples ? c.networkHint : undefined} />
     </div>
   );
 }

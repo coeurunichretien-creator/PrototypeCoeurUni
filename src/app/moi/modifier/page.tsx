@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Choice, CoverPicker, MotivationPicker, MultiChips, PhotoPicker } from "@/components/profile";
+import { Choice, CommunityInputs, CoverPicker, MotivationPicker, MultiChips, PhotoPicker } from "@/components/profile";
 import { Area, Btn, Field, Header, Pick } from "@/components/ui";
 import { CONFESSIONS, COUNTRIES, EXPECTATIONS, INTENTS, INTERESTS, PRACTICES, TIMELINES } from "@/lib/data";
 import { Me, useStore, wantsDating } from "@/lib/store";
@@ -40,7 +40,7 @@ export default function ModifierProfil() {
         <H>Vie de foi</H>
         <div><L>Confession</L><MultiChips options={CONFESSIONS} value={[me.confession]} onChange={(v) => up({ confession: v[v.length - 1] ?? me.confession })} /></div>
         <div><L>Pratique</L><Choice options={PRACTICES} value={me.practice} onChange={(practice) => up({ practice })} /></div>
-        <Field label="Église ou paroisse" maxLength={TEXT.church} value={me.church} onChange={(e) => up({ church: e.target.value })} />
+        <CommunityInputs optional confession={me.confession} church={me.church} network={me.network ?? ""} onChange={up} />
         <H>Ce qui m'amène sur CoeurUni</H>
         <MotivationPicker value={motivations} onChange={(motivations) => up({ motivations })} />
         {!dating && <p className="text-[13.5px] leading-snug text-muted">Sans le premier choix, votre profil n'apparaît pas dans les rencontres.</p>}
@@ -54,7 +54,7 @@ export default function ModifierProfil() {
         <MultiChips options={INTERESTS} value={me.interests} onChange={(interests) => up({ interests })} max={5} />
       </div>
       <div className="sticky bottom-0 border-t border-line/70 bg-white px-5 pb-4 pt-3 safe-b">
-        <Btn full disabled={!valid} onClick={() => { updateMe({ ...me, firstName: me.firstName.trim(), bio: me.bio.trim() }); say("Profil mis à jour"); if (window.history.length > 1) router.back(); else router.replace("/moi"); }}>Enregistrer les modifications</Btn>
+        <Btn full disabled={!valid} onClick={() => { updateMe({ ...me, firstName: me.firstName.trim(), bio: me.bio.trim(), church: me.church.trim(), network: me.network?.trim() }); say("Profil mis à jour"); if (window.history.length > 1) router.back(); else router.replace("/moi"); }}>Enregistrer les modifications</Btn>
       </div>
     </div>
   );

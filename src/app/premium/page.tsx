@@ -10,7 +10,7 @@ import { isPremium, useStore } from "@/lib/store";
 import { cx, fcfa } from "@/lib/utils";
 
 const PERKS = [
-  { Icon: SquaresFour, title: "Découverte des profils", text: "Parcourez plusieurs membres d'un seul regard, triez-les et ouvrez les profils qui vous parlent." },
+  { Icon: SquaresFour, title: "Découverte des profils", text: "La grille réservée aux abonnés : voyez plusieurs membres d'un seul regard, triez-les et ouvrez ceux qui vous parlent." },
   { Icon: Eye, title: "Voir qui vous a liké", text: "Découvrez les membres intéressés et matchez sans attendre." },
   { Icon: Heart, title: "Likes illimités", text: `Au lieu de ${FREE_LIKES_PER_DAY} par jour avec l'offre gratuite.` },
   { Icon: SlidersHorizontal, title: "Filtres avancés", text: "Comptes certifiés, membres en ligne, pratique régulière." },

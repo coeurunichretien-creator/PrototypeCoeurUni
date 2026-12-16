@@ -1,6 +1,7 @@
 "use client";
 
 import { Bell, BookOpenText, CaretRight, Cross, HandsPraying, Newspaper, ImageSquare, Microphone, Plus, Trophy, UsersThree, YoutubeLogo } from "@phosphor-icons/react";
+import { ProfileNudge } from "@/components/completion";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
@@ -85,6 +86,7 @@ function Fil() {
     <>
       <Stories />
       <div className="space-y-3 px-3 pb-6 pt-3">
+        <ProfileNudge />
         <div className="rounded-[22px] bg-white p-3 shadow-soft">
           <Link href="/publier" className="flex items-center gap-3">
             <Portrait who={me} size={42} />

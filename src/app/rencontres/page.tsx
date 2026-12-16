@@ -1,14 +1,14 @@
 "use client";
 
-import { ArrowCounterClockwise, Crown, Heart, HeartStraight, Info, Lightning, Lock, MapPin, SlidersHorizontal, Sparkle, SquaresFour, X } from "@phosphor-icons/react";
+import { ArrowCounterClockwise, ArrowLeft, Cards, Crown, Heart, HeartStraight, Info, Lightning, MagnifyingGlass, MapPin, SlidersHorizontal, Sparkle, SquaresFour, X } from "@phosphor-icons/react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useMemo, useRef, useState } from "react";
-import { MultiChips } from "@/components/profile";
-import { AvatarArt, Btn, Certified, Empty, IconBtn, Pick, Sheet, Toggle } from "@/components/ui";
-import { CONFESSIONS, COUNTRIES, FREE_LIKES_PER_DAY, INTENTS, Member, PRACTICES, confessionOf } from "@/lib/data";
-import { DEFAULT_FILTERS, Filters, Me, isBoosted, isPremium, likesLeft, pool, useStore, wantsDating } from "@/lib/store";
-import { applyFilters, commonPoints } from "@/lib/match";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useMemo, useRef, useState } from "react";
+import { FilterSheet } from "@/components/dating-filters";
+import { AvatarArt, Btn, Certified, Chip, Empty, IconBtn, Sheet } from "@/components/ui";
+import { FREE_LIKES_PER_DAY, Member, confessionOf } from "@/lib/data";
+import { DEFAULT_FILTERS, Me, isBoosted, isPremium, likesLeft, pool, useStore, wantsDating } from "@/lib/store";
+import { activeFilters, applyFilters, commonPoints } from "@/lib/match";
 import { cx } from "@/lib/utils";
 
 function ProfileCard({ m, me, style, onInfo, stamp }: { m: Member; me: Me; style?: React.CSSProperties; onInfo?: () => void; stamp?: number }) {
@@ -45,51 +45,6 @@ function ProfileCard({ m, me, style, onInfo, stamp }: { m: Member; me: Me; style
   );
 }
 
-function FilterSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const saved = useStore((s) => s.filters);
-  const premium = useStore(isPremium);
-  const setFilters = useStore((s) => s.setFilters);
-  const router = useRouter();
-  const [f, setF] = useState<Filters>(saved);
-  const [was, setWas] = useState(open);
-  if (open !== was) { setWas(open); if (open) setF(saved); }
-  const up = (p: Partial<Filters>) => setF((x) => ({ ...x, ...p }));
-  const lock = (run: () => void) => (premium ? run() : (onClose(), router.push("/premium")));
-  return (
-    <Sheet open={open} onClose={onClose} title="Filtres" tall>
-      <div className="space-y-5 pb-24">
-        <div className="grid grid-cols-2 gap-3">
-          <Pick label="Pays" value={f.country} onChange={(country) => up({ country, city: "" })} options={Object.keys(COUNTRIES)} placeholder="Tous les pays" />
-          <Pick label="Ville" value={f.city} onChange={(city) => up({ city })} options={COUNTRIES[f.country] ?? []} placeholder="Toutes" />
-        </div>
-        <div>
-          <div className="flex items-baseline justify-between"><span className="text-[14px] font-medium">Âge</span><span className="font-display text-[17px] font-semibold text-brand-700">{f.ageMin} à {f.ageMax} ans</span></div>
-          <div className="mt-2 grid grid-cols-2 gap-4">
-            <label className="text-[13px] text-muted">Minimum<input type="range" min={18} max={60} value={f.ageMin} onChange={(e) => up({ ageMin: Math.min(+e.target.value, f.ageMax - 1) })} className="mt-1 block w-full accent-brand-500" /></label>
-            <label className="text-[13px] text-muted">Maximum<input type="range" min={19} max={70} value={f.ageMax} onChange={(e) => up({ ageMax: Math.max(+e.target.value, f.ageMin + 1) })} className="mt-1 block w-full accent-brand-500" /></label>
-          </div>
-        </div>
-        <div><span className="mb-2 block text-[14px] font-medium">Confession</span><MultiChips options={CONFESSIONS.slice(0, 6)} value={f.confession ? [f.confession] : []} onChange={(v) => up({ confession: v[v.length - 1] ?? "" })} /></div>
-        <div><span className="mb-2 block text-[14px] font-medium">Projet de mariage</span><MultiChips options={INTENTS} value={f.intent ? [f.intent] : []} onChange={(v) => up({ intent: v[v.length - 1] ?? "" })} /></div>
-
-        <div className="rounded-[22px] bg-gold-50 p-4 ring-1 ring-gold-100">
-          <div className="flex items-center gap-2 text-gold-700"><Crown size={20} weight="fill" /><span className="text-[15px] font-semibold">Filtres avancés Premium</span>{!premium && <Lock size={15} className="ml-auto" />}</div>
-          <div className="mt-3 space-y-3.5">
-            <div className="flex items-center justify-between gap-3"><span className="text-[15px]">Comptes certifiés uniquement</span><Toggle label="Comptes certifiés uniquement" on={premium && f.certifiedOnly} onChange={(v) => lock(() => up({ certifiedOnly: v }))} /></div>
-            <div className="flex items-center justify-between gap-3"><span className="text-[15px]">En ligne en ce moment</span><Toggle label="En ligne en ce moment" on={premium && f.onlineOnly} onChange={(v) => lock(() => (useStore.getState().privacy.showOnline ? up({ onlineOnly: v }) : useStore.getState().say("Ce filtre demande d'afficher votre propre statut en ligne (Paramètres, Confidentialité).", "info")))} /></div>
-            <div className="flex items-center justify-between gap-3"><span className="text-[15px]">Pratique chaque semaine</span><Toggle label="Pratique chaque semaine" on={premium && !!f.practice} onChange={(v) => lock(() => up({ practice: v ? PRACTICES[0] : "" }))} /></div>
-          </div>
-          {!premium && <p className="mt-3 text-[13px] text-gold-700">Touchez un filtre pour découvrir Premium.</p>}
-        </div>
-      </div>
-      <div className="sticky bottom-0 -mx-5 flex gap-2.5 border-t border-line bg-white px-5 pb-1 pt-3">
-        <Btn tone="line" className="flex-1" onClick={() => setF(DEFAULT_FILTERS)}>Réinitialiser</Btn>
-        <Btn className="flex-[1.4]" onClick={() => { setFilters(f); onClose(); }}>Appliquer</Btn>
-      </div>
-    </Sheet>
-  );
-}
-
 /** Venu pour la communauté, la prière ou la foi : l'espace Rencontres reste fermé tant que le membre ne l'active pas. */
 function DatingOff() {
   return (
@@ -104,11 +59,128 @@ function DatingOff() {
 }
 
 export default function Rencontres() {
-  const dating = useStore((s) => wantsDating(s.me));
-  return dating ? <Deck /> : <DatingOff />;
+  return <Suspense><Vues /></Suspense>;
 }
 
-function Deck() {
+/**
+ * Abonnés : la grille Découverte d'abord, puis le Match View du profil choisi.
+ * Offre gratuite : le Match View directement, sans la grille.
+ * La vue vit dans l'adresse, pour que le retour arrière ramène à la grille.
+ */
+function Vues() {
+  const dating = useStore((s) => wantsDating(s.me));
+  const premium = useStore(isPremium);
+  const q = useSearchParams();
+  const first = q.get("profil") ?? "";
+  if (!dating) return <DatingOff />;
+  return premium && !first && q.get("vue") !== "match" ? <Grid /> : <Deck first={first} />;
+}
+
+function LikesLink() {
+  const n = useStore((s) => s.likedMe.length);
+  return (
+    <Link href="/rencontres/likes" className="relative mr-1 flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-white px-3.5 text-[14px] font-semibold text-brand-700 shadow-soft transition active:scale-95">
+      <Heart size={18} weight="fill" className="text-brand-500" />{n} {n > 1 ? "likes" : "like"}
+    </Link>
+  );
+}
+
+function FilterBtn({ onClick }: { onClick: () => void }) {
+  const active = useStore((s) => activeFilters(s.filters, isPremium(s)));
+  return <IconBtn label="Filtres" onClick={onClick} className="bg-white shadow-soft"><SlidersHorizontal size={20} />{active > 0 && <span className="absolute -right-0.5 -top-0.5 grid h-[18px] w-[18px] place-items-center rounded-full bg-brand-500 text-[11px] font-bold text-white">{active}</span>}</IconBtn>;
+}
+
+const SORTS = [
+  { key: "proches", label: "Près de moi" },
+  { key: "affinites", label: "Affinités" },
+  { key: "enligne", label: "En ligne" },
+  { key: "certifies", label: "Certifiés" },
+] as const;
+type Sort = (typeof SORTS)[number]["key"];
+
+function Tile({ m, liked }: { m: Member; liked: boolean }) {
+  const seeOnline = useStore((s) => s.privacy.showOnline);
+  // Un profil déjà liké n'est plus dans le Match View : on ouvre sa fiche.
+  return (
+    <Link href={liked ? `/membre/${m.id}` : `/rencontres?profil=${m.id}`} aria-label={`Voir le profil de ${m.firstName}`} className="relative block aspect-[3/4] overflow-hidden rounded-[22px] bg-brand-200 shadow-soft transition active:scale-95">
+      {m.photo ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={m.photo} alt="" className="h-full w-full object-cover" />
+      ) : <AvatarArt n={m.avatar ?? 1} className="h-full w-full" />}
+      <div className="absolute inset-0 bg-gradient-to-t from-brand-900/85 via-transparent to-transparent" />
+      {m.online && seeOnline && <span className="absolute left-2.5 top-2.5 h-3 w-3 rounded-full bg-ok ring-2 ring-white" aria-label="En ligne" />}
+      {liked && <span className="absolute right-2.5 top-2.5 grid h-8 w-8 place-items-center rounded-full bg-brand-500 text-white" aria-label="Déjà liké"><Heart size={16} weight="fill" /></span>}
+      <div className="absolute inset-x-3 bottom-3 text-white">
+        <div className="flex items-center gap-1 font-display text-[18px] font-semibold leading-tight"><span className="truncate">{m.firstName}, {m.age}</span>{m.certified && <Certified size={16} className="shrink-0 !text-white" />}</div>
+        <div className="truncate text-[13px] text-white/80">{m.city}, {confessionOf(m).toLowerCase()}</div>
+      </div>
+    </Link>
+  );
+}
+
+/** Grille Découverte, réservée aux abonnés : plusieurs profils d'un regard, chacun ouvre le Match View. */
+function Grid() {
+  const s = useStore();
+  const me = s.me!;
+  const [sort, setSort] = useState<Sort>("proches");
+  const [q, setQ] = useState("");
+  const [filters, setFilters] = useState(false);
+
+  const list = useMemo(() => {
+    const out = new Set([...s.blocked, ...s.unmatched, ...s.passed, ...s.matches.map((m) => m.memberId)]);
+    const base = applyFilters(pool(me.gender, s.filters.gender).filter((m) => !out.has(m.id)), s.filters, true);
+    const near = (m: Member) => (m.city === me.city ? 2 : m.country === me.country ? 1 : 0);
+    const score: Record<Sort, (m: Member) => number> = {
+      proches: near,
+      affinites: (m) => commonPoints(me, m).length,
+      enligne: (m) => Number(!!m.online),
+      certifies: (m) => Number(m.certified),
+    };
+    const text = q.trim().toLowerCase();
+    return base
+      .filter((m) => !text || `${m.firstName} ${m.city} ${m.country} ${m.job}`.toLowerCase().includes(text))
+      .filter((m) => (sort === "enligne" ? !!m.online && s.privacy.showOnline : sort === "certifies" ? m.certified : true))
+      .sort((a, b) => score[sort](b) - score[sort](a) || near(b) - near(a));
+  }, [s.blocked, s.unmatched, s.passed, s.matches, s.filters, s.privacy.showOnline, me, sort, q]);
+  const active = activeFilters(s.filters, true);
+
+  return (
+    <div className="min-h-full">
+      <header className="sticky top-0 z-20 bg-mist/95 backdrop-blur-md">
+        <div className="flex h-14 items-center px-4">
+          <h1 className="min-w-0 flex-1 truncate font-display text-[24px] font-semibold">Découverte</h1>
+          <LikesLink />
+          <IconBtn href="/rencontres?vue=match" label="Voir les profils un par un" className="mr-1 bg-white shadow-soft"><Cards size={20} /></IconBtn>
+          <FilterBtn onClick={() => setFilters(true)} />
+        </div>
+      </header>
+      <div className="px-3 pb-8 pt-1">
+        <label className="flex h-12 items-center gap-2.5 rounded-full bg-white px-4 shadow-soft focus-within:ring-2 focus-within:ring-brand-300">
+          <MagnifyingGlass size={19} className="shrink-0 text-muted" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} maxLength={40} placeholder="Prénom, ville ou métier" aria-label="Chercher un profil" className="min-w-0 flex-1 bg-transparent text-[16px] outline-none placeholder:text-faint" />
+        </label>
+        <div className="no-scrollbar -mx-3 mt-3 flex gap-2 overflow-x-auto px-3 pb-3">
+          {SORTS.map((x) => <Chip key={x.key} active={sort === x.key} onClick={() => setSort(x.key)}>{x.label}</Chip>)}
+        </div>
+        {list.length === 0 ? (
+          <Empty icon={<SquaresFour size={30} weight="duotone" />} title="Aucun profil à afficher" text={q ? "Aucun membre ne correspond à cette recherche." : active ? "Aucun membre ne correspond à vos filtres pour le moment." : "De nouveaux membres rejoignent CoeurUni chaque jour."}
+            action={<div className="flex flex-col gap-2">{active > 0 && <Btn size="md" onClick={() => s.setFilters(DEFAULT_FILTERS)}>Élargir mes filtres</Btn>}{s.passed.length > 0 && <Btn size="md" tone="soft" onClick={() => useStore.setState({ passed: [] })}>Revoir les profils passés</Btn>}</div>} />
+        ) : (
+          <>
+            <div className="grid grid-cols-2 gap-3">
+              {list.map((m) => <Tile key={m.id} m={m} liked={s.liked.includes(m.id)} />)}
+            </div>
+            <p className="px-6 pt-5 text-center text-[13px] leading-relaxed text-muted">{list.length} profil{list.length > 1 ? "s" : ""}. Touchez un profil pour l'ouvrir, le liker ou le passer.</p>
+          </>
+        )}
+      </div>
+      <FilterSheet open={filters} onClose={() => setFilters(false)} />
+    </div>
+  );
+}
+
+/** Match View : un profil à la fois. `first` est le profil choisi dans la grille, montré en premier. */
+function Deck({ first }: { first: string }) {
   const router = useRouter();
   const s = useStore();
   const me = s.me!;
@@ -124,10 +196,13 @@ function Deck() {
 
   const deck = useMemo(() => {
     const seen = new Set([...s.liked, ...s.passed, ...s.blocked, ...s.unmatched, ...s.matches.map((m) => m.memberId)]);
-    return applyFilters(pool(me.gender).filter((m) => !seen.has(m.id)), s.filters, premium);
-  }, [s.liked, s.passed, s.blocked, s.unmatched, s.matches, s.filters, me.gender, premium]);
+    const list = applyFilters(pool(me.gender, s.filters.gender).filter((m) => !seen.has(m.id)), s.filters, premium);
+    return [...list.filter((m) => m.id === first), ...list.filter((m) => m.id !== first)];
+  }, [s.liked, s.passed, s.blocked, s.unmatched, s.matches, s.filters, me.gender, premium, first]);
   const top = deck[0];
-  const active = Object.entries(s.filters).filter(([k, v]) => v !== DEFAULT_FILTERS[k as keyof Filters] && (premium || !["certifiedOnly", "onlineOnly", "practice"].includes(k))).length;
+  const active = activeFilters(s.filters, premium);
+  // Abonné : retour à la grille. Offre gratuite : retour à l'écran d'où l'on vient.
+  const back = () => (premium ? router.replace("/rencontres") : window.history.length > 1 ? router.back() : router.push("/accueil"));
 
   const decide = (dir: 1 | -1) => {
     if (!top || exit) return;
@@ -143,13 +218,12 @@ function Deck() {
 
   return (
     <div className="flex h-full flex-col">
-      <header className="flex h-14 shrink-0 items-center px-4">
-        <h1 className="flex-1 font-display text-[24px] font-semibold">Rencontres</h1>
-        <Link href="/rencontres/likes" className="relative mr-1 flex h-10 items-center gap-1.5 rounded-full bg-white px-3.5 text-[14px] font-semibold text-brand-700 shadow-soft transition active:scale-95">
-          <Heart size={18} weight="fill" className="text-brand-500" />{s.likedMe.length} {s.likedMe.length > 1 ? "likes" : "like"}
-        </Link>
-        <IconBtn href="/rencontres/decouvrir" label="Découvrir plusieurs profils" className="mr-1 bg-white shadow-soft"><SquaresFour size={20} />{!premium && <span className="absolute -right-0.5 -top-0.5 grid h-[18px] w-[18px] place-items-center rounded-full bg-gold-400 text-brand-900"><Crown size={11} weight="fill" /></span>}</IconBtn>
-        <IconBtn label="Filtres" onClick={() => setFilters(true)} className="bg-white shadow-soft"><SlidersHorizontal size={20} />{active > 0 && <span className="absolute -right-0.5 -top-0.5 grid h-[18px] w-[18px] place-items-center rounded-full bg-brand-500 text-[11px] font-bold text-white">{active}</span>}</IconBtn>
+      <header className="flex h-14 shrink-0 items-center pl-2 pr-4">
+        <IconBtn label={premium ? "Retour à la grille Découverte" : "Retour"} onClick={back}><ArrowLeft size={22} /></IconBtn>
+        <h1 className="min-w-0 flex-1 truncate pl-1 font-display text-[22px] font-semibold">Rencontres</h1>
+        <LikesLink />
+        {!premium && <IconBtn href="/premium" label="Grille Découverte, réservée aux abonnés" className="mr-1 bg-white shadow-soft"><SquaresFour size={20} /><span className="absolute -right-0.5 -top-0.5 grid h-[18px] w-[18px] place-items-center rounded-full bg-gold-400 text-brand-900"><Crown size={11} weight="fill" /></span></IconBtn>}
+        <FilterBtn onClick={() => setFilters(true)} />
       </header>
 
       <div className="relative mx-3 min-h-0 flex-1">

@@ -2,6 +2,7 @@
 
 import { Briefcase, CalendarHeart, Crown, Gear, Gift, ImageSquare, Lightning, PencilSimple, SealCheck, ShieldCheck, UsersThree } from "@phosphor-icons/react";
 import Link from "next/link";
+import { CompletionCard } from "@/components/completion";
 import { Certified, IconBtn, Portrait, Row } from "@/components/ui";
 import { REFERRAL_GOAL, confessionOf } from "@/lib/data";
 import { isBoosted, isPremium, isPro, useStore } from "@/lib/store";
@@ -50,6 +51,8 @@ export default function Moi() {
         <Link href="/moi/modifier" className="mt-3 flex h-11 items-center justify-center gap-2 rounded-full bg-brand-50 text-[15px] font-semibold text-brand-700 transition active:scale-[0.98]"><PencilSimple size={18} />Modifier mon profil</Link>
         </div>
       </section>
+
+      <CompletionCard />
 
       {s.certification !== "certified" && (
         <Link href="/certification" className="mx-3 mt-3 flex items-center gap-3.5 rounded-[22px] bg-brand-600 p-4 text-white shadow-soft transition active:scale-[0.99]">
