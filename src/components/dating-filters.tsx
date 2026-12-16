@@ -1,8 +1,8 @@
 "use client";
 
-import { Crown, HandsPraying, Heart, Lock, SealCheck } from "@phosphor-icons/react";
+import { Crown, HandsPraying, Heart, SealCheck } from "@phosphor-icons/react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { ReactNode, useState } from "react";
 import { CommunityInputs, MultiChips } from "@/components/profile";
 import { Btn, Pick, Sheet, Toggle } from "@/components/ui";
 import { CONFESSIONS, COUNTRIES, INTENTS, INTERESTS, PRACTICES, TIMELINES } from "@/lib/data";
@@ -23,8 +23,6 @@ export function FilterSheet({ open, onClose }: { open: boolean; onClose: () => v
   if (open !== was) { setWas(open); if (open) setF(saved); }
   const up = (p: Partial<Filters>) => setF((x) => ({ ...x, ...p }));
   const [invite, setInvite] = useState(false);
-  // Sans Premium, un filtre avancé ne change pas : il présente ce que l'offre apporte.
-  const lock = (run: () => void) => (premium ? run() : setInvite(true));
   const wanted = f.gender || otherGender(mine);
   return (
     <Sheet open={open} onClose={onClose} title="Filtres" tall>
@@ -58,18 +56,22 @@ export function FilterSheet({ open, onClose }: { open: boolean; onClose: () => v
         </div>
         <div><L>Projet de mariage</L><MultiChips options={INTENTS} value={f.intent ? [f.intent] : []} onChange={(v) => up({ intent: v[v.length - 1] ?? "" })} /></div>
 
-        <div className="rounded-[22px] bg-gold-50 p-4 ring-1 ring-gold-100">
-          <div className="flex items-center gap-2 text-gold-700"><Crown size={20} weight="fill" /><span className="text-[15px] font-semibold">Filtres avancés Premium</span>{!premium && <Lock size={15} className="ml-auto" />}</div>
-          <div className="mt-3 space-y-3.5">
-            <div className="flex items-center justify-between gap-3"><span className="text-[15px]">Comptes certifiés uniquement</span><Toggle label="Comptes certifiés uniquement" on={premium && f.certifiedOnly} onChange={(v) => lock(() => up({ certifiedOnly: v }))} /></div>
-            <div className="flex items-center justify-between gap-3"><span className="text-[15px]">En ligne en ce moment</span><Toggle label="En ligne en ce moment" on={premium && f.onlineOnly} onChange={(v) => lock(() => (useStore.getState().privacy.showOnline ? up({ onlineOnly: v }) : useStore.getState().say("Ce filtre demande d'afficher votre propre statut en ligne (Paramètres, Confidentialité).", "info")))} /></div>
-          </div>
-          {/* Sans Premium, rien n'est coché : toucher un choix présente l'offre. */}
-          <div className="mt-4"><L>Pratique religieuse</L><MultiChips options={PRACTICES} value={premium && f.practice ? [f.practice] : []} onChange={(v) => lock(() => up({ practice: v[v.length - 1] ?? "" }))} /></div>
-          <div className="mt-4"><L>Échéance du projet</L><MultiChips options={TIMELINES} value={premium && f.timeline ? [f.timeline] : []} onChange={(v) => lock(() => up({ timeline: v[v.length - 1] ?? "" }))} /></div>
-          <div className="mt-4"><L>{"Centres d'intérêt en commun"}</L><MultiChips options={INTERESTS} value={premium ? f.interests ?? [] : []} onChange={(v) => lock(() => up({ interests: v }))} /></div>
-          {!premium && <p className="mt-3 text-[13px] text-gold-700">Touchez un filtre pour voir ce que Premium vous apporte.</p>}
-        </div>
+        {/* Filtres avancés : affichés comme les autres. Sans Premium ils sont grisés, et en toucher un présente l'abonnement. */}
+        <Gate locked={!premium} label="Comptes certifiés uniquement" onLocked={() => setInvite(true)}>
+          <div className="flex items-center justify-between gap-3"><span className="text-[15px]">Comptes certifiés uniquement</span><Toggle label="Comptes certifiés uniquement" on={premium && f.certifiedOnly} onChange={(v) => up({ certifiedOnly: v })} /></div>
+        </Gate>
+        <Gate locked={!premium} label="En ligne en ce moment" onLocked={() => setInvite(true)}>
+          <div className="flex items-center justify-between gap-3"><span className="text-[15px]">En ligne en ce moment</span><Toggle label="En ligne en ce moment" on={premium && f.onlineOnly} onChange={(v) => (useStore.getState().privacy.showOnline ? up({ onlineOnly: v }) : useStore.getState().say("Ce filtre demande d'afficher votre propre statut en ligne (Paramètres, Confidentialité).", "info"))} /></div>
+        </Gate>
+        <Gate locked={!premium} label="Pratique religieuse" onLocked={() => setInvite(true)}>
+          <L>Pratique religieuse</L><MultiChips options={PRACTICES} value={premium && f.practice ? [f.practice] : []} onChange={(v) => up({ practice: v[v.length - 1] ?? "" })} />
+        </Gate>
+        <Gate locked={!premium} label="Échéance du projet" onLocked={() => setInvite(true)}>
+          <L>Échéance du projet</L><MultiChips options={TIMELINES} value={premium && f.timeline ? [f.timeline] : []} onChange={(v) => up({ timeline: v[v.length - 1] ?? "" })} />
+        </Gate>
+        <Gate locked={!premium} label="Centres d'intérêt en commun" onLocked={() => setInvite(true)}>
+          <L>{"Centres d'intérêt en commun"}</L><MultiChips options={INTERESTS} value={premium ? f.interests ?? [] : []} onChange={(v) => up({ interests: v })} />
+        </Gate>
       </div>
       <div className="sticky bottom-0 -mx-5 flex gap-2.5 border-t border-line bg-white px-5 pb-1 pt-3">
         <Btn tone="line" className="flex-1" onClick={() => setF(DEFAULT_FILTERS)}>Réinitialiser</Btn>
@@ -77,6 +79,16 @@ export function FilterSheet({ open, onClose }: { open: boolean; onClose: () => v
       </div>
       <FiltersInvite open={invite} onClose={() => setInvite(false)} onUnlock={() => { setInvite(false); onClose(); router.push("/premium"); }} />
     </Sheet>
+  );
+}
+
+/** Un filtre avancé. Verrouillé, il est grisé et tout toucher présente l'abonnement. */
+function Gate({ locked, label, onLocked, children }: { locked: boolean; label: string; onLocked: () => void; children: ReactNode }) {
+  if (!locked) return <div>{children}</div>;
+  return (
+    <button type="button" aria-label={`${label}, réservé aux abonnés Premium`} onClick={onLocked} className="block w-full text-left transition active:scale-[0.99]">
+      <div aria-hidden inert className="pointer-events-none opacity-40">{children}</div>
+    </button>
   );
 }
 
