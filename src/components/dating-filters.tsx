@@ -1,6 +1,6 @@
 "use client";
 
-import { Crown, Lock } from "@phosphor-icons/react";
+import { Crown, HandsPraying, Lightning, Lock, SealCheck } from "@phosphor-icons/react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { CommunityInputs, MultiChips } from "@/components/profile";
@@ -22,7 +22,9 @@ export function FilterSheet({ open, onClose }: { open: boolean; onClose: () => v
   const [was, setWas] = useState(open);
   if (open !== was) { setWas(open); if (open) setF(saved); }
   const up = (p: Partial<Filters>) => setF((x) => ({ ...x, ...p }));
-  const lock = (run: () => void) => (premium ? run() : (onClose(), router.push("/premium")));
+  const [invite, setInvite] = useState(false);
+  // Sans Premium, un filtre avancé ne change pas : il présente ce que l'offre apporte.
+  const lock = (run: () => void) => (premium ? run() : setInvite(true));
   const wanted = f.gender || otherGender(mine);
   return (
     <Sheet open={open} onClose={onClose} title="Filtres" tall>
@@ -63,13 +65,39 @@ export function FilterSheet({ open, onClose }: { open: boolean; onClose: () => v
             <div className="flex items-center justify-between gap-3"><span className="text-[15px]">En ligne en ce moment</span><Toggle label="En ligne en ce moment" on={premium && f.onlineOnly} onChange={(v) => lock(() => (useStore.getState().privacy.showOnline ? up({ onlineOnly: v }) : useStore.getState().say("Ce filtre demande d'afficher votre propre statut en ligne (Paramètres, Confidentialité).", "info")))} /></div>
             <div className="flex items-center justify-between gap-3"><span className="text-[15px]">Pratique chaque semaine</span><Toggle label="Pratique chaque semaine" on={premium && !!f.practice} onChange={(v) => lock(() => up({ practice: v ? PRACTICES[0] : "" }))} /></div>
           </div>
-          {!premium && <p className="mt-3 text-[13px] text-gold-700">Touchez un filtre pour découvrir Premium.</p>}
+          {!premium && <p className="mt-3 text-[13px] text-gold-700">Touchez un filtre pour voir ce que Premium vous apporte.</p>}
         </div>
       </div>
       <div className="sticky bottom-0 -mx-5 flex gap-2.5 border-t border-line bg-white px-5 pb-1 pt-3">
         <Btn tone="line" className="flex-1" onClick={() => setF(DEFAULT_FILTERS)}>Réinitialiser</Btn>
         <Btn className="flex-[1.4]" onClick={() => { setFilters({ ...f, church: f.church.trim(), network: f.network.trim() }); onClose(); }}>Appliquer</Btn>
       </div>
+      <FiltersInvite open={invite} onClose={() => setInvite(false)} onUnlock={() => { setInvite(false); onClose(); router.push("/premium"); }} />
+    </Sheet>
+  );
+}
+
+const PERKS = [
+  { Icon: SealCheck, title: "Comptes certifiés uniquement", text: "Échangez en confiance avec des membres vérifiés." },
+  { Icon: Lightning, title: "En ligne en ce moment", text: "Écrivez à quelqu'un qui peut vous répondre tout de suite." },
+  { Icon: HandsPraying, title: "Pratique chaque semaine", text: "Rencontrez quelqu'un qui vit sa foi au même rythme que vous." },
+];
+
+/** Invitation ouverte quand un membre de l'offre gratuite touche un filtre avancé. « Plus tard » ramène aux filtres. */
+function FiltersInvite({ open, onClose, onUnlock }: { open: boolean; onClose: () => void; onUnlock: () => void }) {
+  return (
+    <Sheet open={open} onClose={onClose} title="Allez droit à l'essentiel">
+      <p className="text-[15.5px] leading-relaxed text-muted">Votre temps est précieux. Avec Premium, ne voyez que les profils qui correspondent vraiment à ce que vous cherchez.</p>
+      <ul className="mt-4 space-y-3.5">
+        {PERKS.map(({ Icon, title, text }) => (
+          <li key={title} className="flex items-start gap-3">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-gold-50 text-gold-700"><Icon size={20} weight="fill" /></span>
+            <span><span className="block text-[15px] font-semibold">{title}</span><span className="block text-[14px] leading-snug text-muted">{text}</span></span>
+          </li>
+        ))}
+      </ul>
+      <Btn full tone="gold" className="mt-6" onClick={onUnlock}><Crown size={20} weight="fill" />Débloquer les filtres avancés</Btn>
+      <Btn full tone="ghost" className="mt-2" onClick={onClose}>Plus tard</Btn>
     </Sheet>
   );
 }
